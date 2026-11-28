@@ -29,3 +29,4 @@
 !motion.js
 !vendor/
 !vendor/gsap.min.js
+!drawing-motion.js

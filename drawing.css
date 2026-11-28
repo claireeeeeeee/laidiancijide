@@ -39,3 +39,7 @@ a.draw-home{text-decoration:none;color:inherit}
 .draw-history summary{cursor:pointer}
 .draw-history .row{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .draw-app .row[data-draw="pick"][aria-pressed="true"]{outline:2px solid var(--a2);outline-offset:-2px}
+.draw-timer{display:inline-block}
+.draw-roster button.row{width:100%;background:none;border:0;border-bottom:1px dashed var(--line);color:inherit;font:inherit;text-align:left;border-radius:10px;padding-inline:6px}
+.draw-roster button.row:last-child{border-bottom:0}
+.draw-roster button.row:disabled{opacity:.6;cursor:default}

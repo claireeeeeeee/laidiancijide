@@ -63,6 +63,7 @@ function notify(error,raw = false) {
   const msg = $('#draw-notice');
   msg.textContent = raw ? error : ERRORS[error] || '请再试一次。';
   msg.classList.remove('hide');
+  if (window.LdcDrawMotion) LdcDrawMotion.toast(msg);
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => msg.classList.add('hide'),3000);
 }
@@ -78,7 +79,7 @@ const options = (list,value) => list.map(([key,label]) => `<option value="${esc(
 const select = (name,label,list,value) => `<label>${label}<select name="${name}">${options(list,value)}</select></label>`;
 function showDialog(html) {
   modal.innerHTML = html;
-  if (!modal.open) modal.showModal();
+  if (!modal.open) { modal.showModal(); if (window.LdcDrawMotion) LdcDrawMotion.dialog(modal); }
 }
 function renderLanding() {
   const suggested = storage.get('ldc_name') || '';
@@ -90,6 +91,7 @@ function renderLanding() {
       ${btn('create','建立房间')}
     </form>` + window.LdcInstallGuide.slot() + (storage.get('ldc_admin') ? btn('topic-admin','管理绘画题库') : '');
   $('#draw-share').hidden = true;
+  if (window.LdcDrawMotion) LdcDrawMotion.after(page, null);
 }
 function settingsHTML(s) {
   const nums = (values,unit) => values.map(v => [v,v===0?'不限时':v+unit]);
@@ -120,7 +122,7 @@ function roster() {
       else if (p.online) status = '等待中';
     }
     if (d.phase==='discuss' && p.online) status=d.agreed.includes(p.id)?'同意投票':'讨论中';
-    return `<div class="row">${d.phase==='lobby'?'':dot(i)}<span class="who">${esc(p.name)}${p.id===d.me?'（我）':''}</span><span class="st">${status}</span></div>`;
+    return `<div class="row" data-pid="${esc(p.id)}">${d.phase==='lobby'?'':dot(i)}<span class="who">${esc(p.name)}${p.id===d.me?'（我）':''}</span><span class="st">${status}</span></div>`;
   }).join('')}</div>`;
 }
 function historyHTML() {
@@ -159,7 +161,7 @@ function resultHTML(r,old=false) {
     ? `<details><summary>${title}</summary>${Object.entries(map).map(([v,t])=>`<p class="note">${esc(r.map[v])} → ${esc(r.map[t])}</p>`).join('')}</details>`:'';
   return header(r.caught?'普通玩家获胜':'空白画家获胜') +
     `<div class="draw-topic"><strong>${esc(r.topic)}</strong> · 空白画家是 ${esc(r.map[r.blank])}</div>` + board() +
-    `<div class="list draw-roster">${r.order.map((id,i)=>`<div class="row">${dot(i)}<span class="who">${esc(r.map[id])}</span>
+    `<div class="list draw-roster">${r.order.map((id,i)=>`<div class="row" data-pid="${esc(id)}">${dot(i)}<span class="who">${esc(r.map[id])}</span>
        <span class="st">${(r.strokes||strokes).filter(s=>s.player===id).length} 笔 · ${r.scores[id]||0} 票</span></div>`).join('')}</div>
      ${votes(r.first_votes,'首轮投票')}${votes(r.votes,'本轮投票')}
      <div class="draw-actions">${btn('replay','回放画作')}${btn('save','保存 PNG')}</div>
@@ -201,6 +203,7 @@ function render(force=false) {
     shown = signature;
     const canvas = $('#draw-board');
     if (canvas) attachBoard(canvas);
+    if (window.LdcDrawMotion) LdcDrawMotion.after(page, { data: d, history, settingForm, mine: ownsTurn() });
   }
   $('#draw-share').hidden = false;
   paint();
@@ -228,7 +231,10 @@ function accept(out) {
 }
 function tick() {
   const timerEl=$('.draw-timer');
-  if (timerEl) timerEl.textContent=data.deadline?`剩余 ${Math.max(0,Math.ceil((Date.parse(data.deadline)-Date.now()-clockOffset)/1000))} 秒`:'';
+  if (timerEl) {
+    timerEl.textContent=data.deadline?`剩余 ${Math.max(0,Math.ceil((Date.parse(data.deadline)-Date.now()-clockOffset)/1000))} 秒`:'';
+    if (window.LdcDrawMotion) LdcDrawMotion.timer(timerEl,timerEl.textContent);
+  }
 }
 setInterval(tick,250);
 function schedulePoll(delay) {
