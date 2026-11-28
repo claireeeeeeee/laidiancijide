@@ -233,9 +233,24 @@ body{min-height:100vh;min-height:100dvh;background:var(--bg-solid);background-im
 .bluff-info-toggle[aria-checked="true"]::before{transform:translateX(100%)}
 .bluff-info-toggle[aria-checked="false"] span:first-child,.bluff-info-toggle[aria-checked="true"] span:last-child{color:var(--on-a2)}
 .bluff-info-toggle:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.bluff-topic-card + .bluff-id-card{margin-top:12px}
+.bluff-topic-card p{margin:0}
+.bluff-id-card{display:block;width:100%;min-height:132px;text-align:left;color:var(--ink);font:inherit;cursor:pointer;
+  transform-origin:50% 50%;transition:transform .11s ease-in}
+.bluff-id-card:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.bluff-id-card.flip-out{transform:perspective(700px) rotateY(90deg)}
+.bluff-id-card.flip-in{animation:bluffFlipIn .16s ease-out}
+@keyframes bluffFlipIn{from{transform:perspective(700px) rotateY(-90deg)}to{transform:none}}
+.bluff-id-back{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:84px;
+  font-size:15px;font-weight:700;color:var(--muted);text-align:center}
+.bluff-id-back[hidden],.bluff-private-info[hidden]{display:none}
+.bluff-id-mark{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--a2);color:var(--on-a2);
+  font-family:var(--disp);font-size:26px}
 .bluff-private-info{display:grid;justify-items:start;gap:10px}
-.bluff-private-info .answer{width:100%}
-@media (prefers-reduced-motion:reduce){.bluff-flip-faces,.bluff-info-toggle::before{transition:none}}
+.bluff-private-info .answer{display:block;width:100%}
+.bluff-id-tip{font-size:15px;line-height:1.5}
+.bluff-id-hint{justify-self:center;font-size:12px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.bluff-flip-faces,.bluff-info-toggle::before,.bluff-id-card{transition:none;animation:none}}
 .dim-card p{font-size:18px;font-weight:500;color:var(--muted)}
 .timer{margin-top:16px;font-size:34px;font-family:var(--disp);font-weight:var(--disp-w);color:var(--a2)}
 .timer.up{color:var(--a1)}

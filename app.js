@@ -504,29 +504,46 @@ function privateRoleCard(visible, badge, detail = '') {
 function bluffCard(b) {
   const role = bluffRole(b, me());
   const q = b.q || {};
-  const visible = q.text ? `<div class="bluff-word">${qBody(q)}</div>` : '';
-  if (role === 'smart') return visible ? `<section class="qcard" aria-label="本轮题目">${visible}</section>` : '';
-  if (!role) return `<section class="qcard" aria-label="本轮卡片">${visible}<p class="note">正在同步身份</p></section>`;
+  // 第一张：题目 + 提示，所有人固定可见
+  const topic = q.text ? `<section class="qcard bluff-topic-card" aria-label="本轮题目">${qBody(q)}</section>` : '';
+  if (role === 'smart') return topic;
+  if (!role) return topic + `<p class="note">正在同步身份</p>`;
+  // 第二张：身份（老实人另有正确解释），默认背面朝上，点一下翻面
   const open = Boolean(S.roleOpen);
   const answer = role === 'honest' && q.answer
-    ? `<div class="answer"><b>正确解释</b>${esc(q.answer)}${q.explain ? `<small>${esc(q.explain)}</small>` : ''}</div>` : '';
-  return `<section class="qcard bluff-word-card" aria-label="本轮卡片">
-    ${visible}
-    <button type="button" class="bluff-info-toggle" data-act="b-toggle-info" role="switch" aria-checked="${open}" aria-label="显示私密信息" aria-controls="bluff-private-info">
-      <span aria-hidden="true">隐藏</span><span aria-hidden="true">显示</span>
-    </button>
-    <div id="bluff-private-info" class="bluff-private-info" ${open ? '' : 'hidden'}>
-      <span class="rtag r-${role}">${ROLE_NAME[role]}</span>
-      ${answer}
-    </div>
-  </section>`;
+    ? `<span class="answer"><b>正确解释</b>${esc(q.answer)}${q.explain ? `<small>${esc(q.explain)}</small>` : ''}</span>` : '';
+  return `${topic}
+    <button type="button" class="qcard bluff-id-card" data-act="b-toggle-info" aria-pressed="${open}" aria-controls="bluff-private-info" aria-label="${open ? '翻回背面' : '翻开身份'}">
+      <span class="bluff-id-back" ${open ? 'hidden' : ''}><span class="bluff-id-mark" aria-hidden="true">?</span>点一下翻开身份</span>
+      <span id="bluff-private-info" class="bluff-private-info" ${open ? '' : 'hidden'}>
+        <span class="rtag r-${role}">${ROLE_NAME[role]}</span>
+        <span class="bluff-id-tip">${esc(roleTip(role, b.mode))}</span>
+        ${answer}
+        <small class="bluff-id-hint">点一下翻回去</small>
+      </span>
+    </button>`;
 }
 function showPrivateRole(open) {
   S.roleOpen = open;
   const toggle = $('[data-act="b-toggle-info"]');
   if (toggle) {
-    toggle.setAttribute('aria-checked', String(open));
-    $('#bluff-private-info').hidden = !open;
+    const swap = () => {
+      toggle.setAttribute('aria-pressed', String(open));
+      toggle.setAttribute('aria-label', open ? '翻回背面' : '翻开身份');
+      $('#bluff-private-info').hidden = !open;
+      toggle.querySelector('.bluff-id-back').hidden = open;
+    };
+    // 翻面：先转到侧面（看不见），换内容，再转回来；卡片高度在翻开前不变，旁人看不出身份
+    clearTimeout(toggle._flip);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || toggle.getAttribute('aria-pressed') === String(open)) { swap(); return; }
+    toggle.classList.remove('flip-in');
+    toggle.classList.add('flip-out');
+    toggle._flip = setTimeout(() => {
+      swap();
+      toggle.classList.remove('flip-out');
+      void toggle.offsetWidth;
+      toggle.classList.add('flip-in');
+    }, 110);
     return;
   }
   const button = $('[data-act="flip-role"]');

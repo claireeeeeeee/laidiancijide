@@ -100,7 +100,7 @@ function settingsHTML(s) {
       ${select('size','人数',nums([3,4,5,6,7,8,9,10],' 人'),s.size)}
       ${select('rounds','每人笔数',nums([1,2,3],' 笔'),s.rounds)}
       ${select('turn_secs','每笔限时',nums([0,10,20,30,60],' 秒'),s.turn_secs)}
-      ${select('discussion_secs','讨论限时',nums([0,30,60,120],' 秒'),s.discussion_secs)}
+      <input type="hidden" name="discussion_secs" value="0">
       ${select('order','绘画顺序',[['random','随机'],['join','加入顺序']],s.order)}
       ${select('votes','投票方式',[['anonymous','匿名，揭晓后公开'],['public','公开'],['secret','只公布票数']],s.votes)}
       ${select('bank','题库',[['all','综合'],...BANKS.map(b=>[b,b])],s.bank)}
@@ -144,6 +144,18 @@ function topicHTML() {
   return `<details class="draw-topic" id="draw-topic" ${topicShown?'open':''}><summary>查看自己的题卡</summary>
     ${data.is_blank?'<p>你是空白画家。观察大家的笔画，试着混进去。</p>':`<p>本局主题 <strong>${esc(data.topic)}</strong></p>`}</details>`;
 }
+// 画完直接投票：旧数据库仍会先进 discuss，这里替玩家自动同意，不用点按钮
+let agreeTimer=null;
+function autoAgree() {
+  if (agreeTimer) return;
+  const tryAgree=async()=>{
+    agreeTimer=null;
+    if (!data || data.phase!=='discuss' || data.agreed.includes(data.me)) return;
+    if (!busy) { try { await command('agree'); } catch(e) {} }
+    if (data && data.phase==='discuss' && !data.agreed.includes(data.me)) agreeTimer=setTimeout(tryAgree,800);
+  };
+  agreeTimer=setTimeout(tryAgree,0);
+}
 function voteHTML() {
   const d = data;
   const voted = d.voted.includes(d.me);
@@ -183,8 +195,7 @@ function screen() {
         `<p class="note draw-board-note">${p?.id===d.me&&!d.drawing_session?'此席位已在另一页打开。':p?.online?'抬手即提交，一次只能画一笔。':'等当前玩家重连，超时后自动跳过。'} <span class="draw-timer"></span></p>` +
         board() + topicHTML() + roster() + (ownsTurn()?btn('skip','跳过本笔'):'');
     }
-    case 'discuss': return header('画完了，聊一聊') + board() + topicHTML() + '<p class="note">找出不知道主题的人。 <span class="draw-timer"></span></p>' +
-      roster() + btn('agree',d.agreed.includes(d.me)?'等待其他玩家同意':'我同意开始投票','b1',d.agreed.includes(d.me));
+    case 'discuss': autoAgree(); return header('谁是空白画家？') + board() + topicHTML() + '<p class="note">正在打开投票…</p>';
     case 'vote': return voteHTML();
     case 'result': return d.result ? resultHTML(d.result) : header('正在揭晓');
     default: return header(NAME);
@@ -485,7 +496,7 @@ function rules() {
   showDialog(`<h2>${NAME}</h2>
     <ol><li>3–10 人在同一房间准备，任意玩家都可开始。</li>
     <li>只有一人不知道主题。确认身份后，大家按顺序各画一笔，抬手即提交。</li>
-    <li>画完后讨论，每人投一票找空白画家。最高票平票时重投一次，再平票则空白画家获胜。</li>
+    <li>画完直接投票，边聊边投，每人一票找空白画家。最高票平票时重投一次，再平票则空白画家获胜。</li>
     <li>掉线后用原来的设备返回，身份和已提交的笔画会保留。当前画家超时未回来时，跳过该笔。</li></ol>${btn('close','关闭','b1')}`);
 }
 function punishment() {
