@@ -36,13 +36,120 @@ function ring(el, color, times = 1) {
 }
 const shake = (el, at, tl) => (tl || gsap).to(el, { keyframes: { x: [0, -7, 7, -5, 5, -2, 0] }, duration: .45, ease: 'none', clearProps: 'transform' }, at);
 
+function layer(css) {
+  const el = document.createElement('div');
+  el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = 'position:fixed;inset:0;z-index:60;pointer-events:none;' + (css || '');
+  document.body.appendChild(el);
+  return el;
+}
+const drop = el => { if (el.parentNode) el.parentNode.removeChild(el); };
+const COUNT = 2.4;
+function countdown() {
+  const el = layer('display:grid;place-items:center;background:color-mix(in srgb,var(--bg-solid) 78%,transparent)');
+  el.innerHTML = ['3', '2', '1', '开始！'].map((t, i) => `<b style="grid-area:1/1;opacity:0;line-height:1;font-family:var(--disp);font-weight:var(--disp-w);font-size:${i === 3 ? 64 : 120}px;color:var(${i === 3 ? '--a1' : '--a2'})">${t}</b>`).join('');
+  const nums = $$(el, 'b');
+  const tl = gsap.timeline({ onComplete: () => drop(el) });
+  nums.forEach((n, i) => {
+    const last = i === nums.length - 1;
+    tl.fromTo(n, { scale: 2.4, opacity: 0 }, { scale: 1, opacity: 1, duration: .28, ease: 'back.out(2.4)' }, i ? '>' : 0)
+      .to(n, { scale: last ? 1.5 : .6, opacity: 0, duration: last ? .35 : .22, ease: 'power2.in' }, '+=.25');
+  });
+  tl.to(el, { opacity: 0, duration: .2 }, '-=.2');
+  return tl;
+}
+function confetti(delay = 0) {
+  const el = layer('overflow:hidden');
+  const colors = ['--a1', '--a2', '--a3'].map(v => cssColor(v, 1)).concat(['#FFD25A', '#ffffff']);
+  const W = window.innerWidth, H = window.innerHeight, n = Math.round(Math.min(90, Math.max(50, W / 6)));
+  const tl = gsap.timeline({ delay, onComplete: () => drop(el) });
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('i'), w = 6 + Math.random() * 6;
+    p.style.cssText = `position:absolute;top:0;left:${Math.random() * W}px;width:${w}px;height:${w * (1.3 + Math.random())}px;background:${colors[i % colors.length]};border-radius:${Math.random() < .3 ? '50%' : '2px'}`;
+    el.appendChild(p);
+    tl.fromTo(p, { y: -30 - Math.random() * 120, rotation: Math.random() * 360 },
+      { y: H + 40, x: (Math.random() - .5) * 160, rotation: '+=' + (360 + Math.random() * 540), rotationX: 720 * Math.random(), duration: 1.6 + Math.random() * 1.2, ease: 'power1.in' }, Math.random() * .5);
+  }
+}
+// 惩罚抽签：高亮在名字之间跳，越跳越慢，停在 target 上
+function spin(chips, target) {
+  return new Promise(res => {
+    const mark = i => chips.forEach((c, j) => c.classList.toggle('on', j === i));
+    if (!on() || chips.length < 2) { mark(target); res(); return; }
+    const steps = chips.length * 3 + target;
+    let i = 0;
+    const next = () => {
+      mark(i % chips.length);
+      if (i >= steps) {
+        gsap.fromTo(chips[target], { scale: 1.35 }, { scale: 1, duration: .45, ease: 'back.out(3)', clearProps: 'transform' });
+        res(); return;
+      }
+      const t = i / steps;
+      i++;
+      setTimeout(next, 50 + 380 * t * t * t);
+    };
+    next();
+  });
+}
+
 function myTurn(page) {
   const title = $1(page, '.draw-title'), board = $1(page, '#draw-board');
   gsap.timeline()
     .from(title, { scale: .6, opacity: 0, duration: .45, ease: 'back.out(2.6)', transformOrigin: 'left center', clearProps: CLEAR })
     .add(() => ring(board, '--a1', 2), '-=.1');
 }
-function result(page, blankId) {
+// 揭晓：先压暗整页，聚光灯在名单上一个个扫过，最后停在空白画家身上
+function spotlight(page, blankId, then) {
+  const rows = $$(page, '.draw-roster .row[data-pid]');
+  const blank = rows.find(r => r.dataset.pid === blankId);
+  if (!blank || rows.length < 2) { then(); return; }
+  blank.scrollIntoView({ block: 'center', behavior: 'instant' });
+  const el = document.createElement('div');
+  el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = 'position:fixed;inset:0;z-index:60;pointer-events:none;opacity:0';
+  document.body.appendChild(el);
+  // 光圈是一条横向的椭圆，刚好罩住一整行
+  const pos = r => { const b = r.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, rx: b.width / 2 + 14, ry: b.height * .8 }; };
+  const light = pos(rows[0]);
+  const paint = () => { el.style.background = `radial-gradient(${light.rx}px ${light.ry}px at ${light.x}px ${light.y}px, transparent 72%, rgba(5,3,12,.82) 100%)`; };
+  paint();
+  const tl = gsap.timeline({ onUpdate: paint, onComplete: () => { if (el.parentNode) el.parentNode.removeChild(el); } });
+  tl.to(el, { opacity: 1, duration: .35 });
+  // 来回扫一遍（多扫几个人，制造悬念），最后落到空白画家
+  const path = rows.concat(rows.slice(0, -1).reverse()).slice(0, Math.min(rows.length * 2 - 1, 7));
+  path.forEach(r => { const q = pos(r); tl.to(light, { x: q.x, y: q.y, duration: .22, ease: 'sine.inOut' }); });
+  const q = pos(blank);
+  tl.to(light, { x: q.x, y: q.y, duration: .35, ease: 'power2.out' })
+    .to(light, { rx: q.rx + 18, ry: q.ry * 1.25, duration: .3, ease: 'back.out(2)' }, '+=.15')
+    .to(blank, { scale: 1.06, duration: .18, yoyo: true, repeat: 3, ease: 'sine.inOut', clearProps: 'transform' }, '<')
+    .to(el, { opacity: 0, duration: .4 }, '+=.5')
+    .call(then);
+}
+function voteStamp(name) {
+  if (!on() || !name) return;
+  const el = document.createElement('div');
+  el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = 'position:fixed;inset:0;z-index:60;pointer-events:none;display:grid;place-items:center;padding:24px';
+  const card = document.createElement('div');
+  card.style.cssText = 'border:4px double var(--a1);border-radius:14px;padding:10px 26px 12px;text-align:center;color:var(--a1);background:color-mix(in srgb,var(--bg-solid) 82%,transparent);box-shadow:0 12px 40px #0004;max-width:100%';
+  card.innerHTML = '<small style="display:block;font-size:14px;letter-spacing:.4em;padding-left:.4em;font-weight:700">投给</small><b style="display:block;font-family:var(--disp);font-weight:var(--disp-w);font-size:40px;line-height:1.15;overflow-wrap:anywhere"></b>';
+  card.querySelector('b').textContent = name;
+  el.appendChild(card); document.body.appendChild(el);
+  gsap.timeline({ onComplete: () => { if (el.parentNode) el.parentNode.removeChild(el); } })
+    .fromTo(card, { scale: 2.6, rotation: -2, opacity: 0 }, { scale: 1, rotation: -9, opacity: 1, duration: .32, ease: 'power4.in' })
+    .to(card, { opacity: 0, scale: .92, duration: .35, ease: 'power2.in' }, '+=.6');
+}
+function result(page, blankId, live) {
+  if (live) {
+    // 名单、题目先藏起来（题目那行写着空白画家是谁），聚光灯落定后再揭晓
+    const hide = $$(page, ':scope > *');
+    gsap.set(hide, { opacity: 0 });
+    // 揭晓完撒彩带
+    gsap.set($1(page, '.draw-roster'), { opacity: 1 });
+    gsap.set($$(page, '.draw-roster .st'), { opacity: 0 });
+    spotlight(page, blankId, () => { gsap.set(hide, { clearProps: 'opacity' }); gsap.set($$(page, '.draw-roster .st'), { clearProps: 'opacity' }); result(page, blankId, false); confetti(.3); });
+    return;
+  }
   const tl = gsap.timeline({ delay: .1 });
   const title = $1(page, '.draw-title'), topic = $1(page, ':scope > .draw-topic'), board = $1(page, '#draw-board');
   const rest = $$(page, ':scope > *').filter(el => ![title, topic, board].includes(el) && !el.classList.contains('draw-kicker'));
@@ -74,11 +181,19 @@ function after(page, info) {
   if (!p || p.page !== c.page) {
     if (c.landing || !d) { enter(page); return; }
     if (info.history) { result(page, info.history.blank); return; }
-    if (c.phase === 'result' && d.result && p && p.game === c.game) { result(page, d.result.blank); return; }
+    if (c.phase === 'result' && d.result && p && p.game === c.game) { result(page, d.result.blank, true); return; }
     if (c.phase === 'roles') {
       const card = $1(page, ':scope > .qcard');
-      enter(page, [card]);
-      if (card) gsap.fromTo(card, { rotationY: 90, scale: .9, opacity: 0, transformPerspective: 800 }, { rotationY: 0, scale: 1, opacity: 1, duration: .65, delay: .1, ease: 'back.out(1.5)', clearProps: CLEAR });
+      // 刚从大厅开局：先倒数 3 2 1，再发身份
+      const fresh = p && p.phase === 'lobby', wait = fresh ? COUNT - .2 : .1;
+      if (fresh) { const items = $$(page, ':scope > *'); gsap.set(items, { opacity: 0 }); countdown(); gsap.delayedCall(wait - .1, () => gsap.set(items.filter(x => x !== card), { clearProps: 'opacity' })); }
+      gsap.delayedCall(wait - .1, () => enter(page, [card]));
+      // 发身份：和主站一样，卡片从右上角转着飞进来，落定后翻一下面
+      if (card) gsap.timeline({ delay: wait })
+        .fromTo(card, { x: () => window.innerWidth * .7, y: () => -window.innerHeight * .6, rotation: 38, scale: .7, opacity: 0 },
+          { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1, duration: .6, ease: 'power3.out' })
+        .to(card, { scaleX: 0, duration: .13, ease: 'power1.in' })
+        .to(card, { scaleX: 1, duration: .2, ease: 'back.out(2)', clearProps: CLEAR });
       return;
     }
     if (c.phase === 'draw' && c.mine) { enter(page); myTurn(page); return; }
@@ -126,5 +241,5 @@ function timer(el, text) {
   gsap.fromTo(el, { scale: 1.35 }, { scale: 1, duration: .4, ease: 'power2.out', clearProps: 'transform' });
 }
 
-window.LdcDrawMotion = { after, toast, dialog, timer };
+window.LdcDrawMotion = { after, toast, dialog, timer, voteStamp, spin };
 })();

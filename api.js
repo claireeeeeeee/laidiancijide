@@ -35,7 +35,8 @@ const real = {
   }),
   join: code => window.LdcAccount.scoped('room',code,'join'),
   act: (code, token, action, args) => window.LdcAccount.scoped('room',code,'act',{action,args:args||{}}),
-  leave: code => window.LdcAccount.scoped('room',code,'leave')
+  leave: code => window.LdcAccount.scoped('room',code,'leave'),
+  scores: code => window.LdcAccount.scoped('room',code,'scores')
 };
 
 // ---------- 模拟数据库（规则对照 supabase_setup.sql） ----------
@@ -1055,6 +1056,18 @@ const mock = {
     if (roomPlayers(db, room).some(other => !other.alias_of && other.id !== p.id && other.nickname === n)) return { ok: false, error: 'name_taken' };
     p.nickname = n; p.last_seen = Date.now(); room.version++; save(db);
     return view(db, room, p.id);
+  },
+  // 模拟积分榜：全站积分用瞎掰王总分代替
+  async scores(code, token) {
+    await sleep(60);
+    const db = load(), room = db.rooms[code]; if (!room) return { ok: false, error: 'not_found' };
+    const caller = playerByToken(db, room, token);
+    if (!caller || caller.left_at) return { ok: false, error: 'not_member' };
+    const me = caller.alias_of || caller.id, sc = (room.state.bluff || {}).scores || {};
+    const players = roomPlayers(db, room).filter(p => !p.alias_of && !p.left_at)
+      .map(p => ({ name: p.nickname, me: p.id === me, balance: sc[p.id] || 0, room_points: sc[p.id] || 0 }))
+      .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
+    return { ok: true, players };
   },
   async leave(code, token) {
     await sleep(60);

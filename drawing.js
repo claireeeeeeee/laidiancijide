@@ -503,7 +503,9 @@ function punishment() {
   const r=history || data.result;
   const picks=r.caught?[r.blank]:r.order.filter(id=>id!==r.blank);
   const targets=[['suggested',picks.map(id=>r.map[id]).join('、')],...r.order.map(id=>[id,r.map[id]])];
-  showDialog(`<h2>进入惩罚游戏</h2><label>接受惩罚 <select id="draw-penalty">${options(targets,'suggested')}</select></label>
+  // 输的人不止一个时，可以抽签决定谁来受罚
+  const spin = picks.length>1 ? `<div class="draw-spin" style="display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px">${picks.map(id=>`<span class="chip" data-pid="${esc(id)}">${esc(r.map[id])}</span>`).join('')}</div>${btn('spin-penalty','抽一个')}` : '';
+  showDialog(`<h2>进入惩罚游戏</h2>${spin}<label>接受惩罚 <select id="draw-penalty">${options(targets,'suggested')}</select></label>
     ${btn('go-punishment','打开真心话大冒险','b1')}${btn('close','关闭')}`);
 }
 async function editTopics(action='list',form={},id=null) {
@@ -582,7 +584,11 @@ document.addEventListener('click',async event=>{
       break;
     case 'close': modal.close(); break;
     case 'pick': selected=button.dataset.player; render(true); break;
-    case 'vote': await command('vote',{target:selected}); break;
+    case 'vote': {
+      const pick=selected, out=await command('vote',{target:pick});
+      if (out?.ok && window.LdcDrawMotion) LdcDrawMotion.voteStamp(data?.players.find(p=>p.id===pick)?.name);
+      break;
+    }
     case 'skip': skipTurn={game:data.game,turn:data.turn}; showDialog('<h2>跳过这一笔？</h2><p>这一笔会记为跳过，接下来轮到下一位。</p>'+btn('confirm-skip','确认跳过','b1')+btn('close','取消')); break;
     case 'confirm-skip': modal.close(); await command('skip',skipTurn); break;
     case 'retry-stroke': {
@@ -607,6 +613,17 @@ document.addEventListener('click',async event=>{
     case 'save-board': savePNG(false); modal.close(); break;
     case 'save-keepsake': savePNG(true); modal.close(); break;
     case 'punishment': punishment(); break;
+    case 'spin-penalty': {
+      const chips=[...modal.querySelectorAll('.draw-spin .chip')];
+      if (!chips.length) break;
+      button.disabled=true;
+      const pick=Math.floor(Math.random()*chips.length);
+      if (window.LdcDrawMotion) await LdcDrawMotion.spin(chips,pick);
+      else chips.forEach((c,i)=>c.classList.toggle('on',i===pick));
+      $('#draw-penalty').value=chips[pick].dataset.pid;
+      button.disabled=false; button.textContent='再抽一次';
+      break;
+    }
     case 'go-punishment': {
       const link=new URL('index.html',location.href);
       const r=data.result;

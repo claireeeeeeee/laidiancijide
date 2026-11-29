@@ -29,6 +29,7 @@ const GAMES = [
 const gameName = id => (GAMES.find(g => g.id === id) || {}).plain || (GAMES.find(g => g.id === id) || {}).name || '';
 const SKINS = [['night', '深夜'], ['oc', '蜜橙'], ['sakura', '樱粉']];
 const ERR = {
+  scores_unavailable: '积分榜暂时打不开',
   werewolf_people: '正好七位玩家在场才能开局',
   werewolf_in_progress: '这一局已经发牌，下一局可以参加',
   werewolf_guard_repeat: '不能连续两晚守护同一位玩家',
@@ -87,6 +88,7 @@ const gameSeatCount = g => players().filter(p => st().where?.[p.id] === g).lengt
 function cleanEnter(code) {
   const u = new URL(location.href); u.hash = '';
   u.searchParams.set('r', code);
+  try { sessionStorage.setItem('ldc_enter_fx', code); } catch (e) {}   // 让 motion.js 播一次进房动画
   try { (document.activeElement || {}).blur && document.activeElement.blur(); } catch (e) {}
   location.replace(u.toString());
 }
@@ -210,7 +212,7 @@ function lobbyHTML() {
   return `
     <div class="room-cap">房间号</div>
     <div class="room-no disp hl2 ${S.flicked ? '' : 'flick'}">${esc(S.code)}</div>
-    <div class="share"><button class="chip" data-act="copy-link">复制链接</button><button class="chip" data-act="share">二维码</button></div>
+    <div class="share"><button class="chip" data-act="copy-link">复制链接</button><button class="chip" data-act="share">二维码</button><button class="chip" data-act="scores">积分榜</button></div>
     ${peopleHTML()}
     ${window.LdcInstallGuide.slot()}
     <div class="push"></div>
@@ -485,7 +487,7 @@ function bluffScores(b) {
   const sc = b.scores || {}, ids = Object.keys(sc);
   if (!ids.length) return '';
   ids.sort((x, y) => sc[y] - sc[x]);
-  return `<div class="h-cap" style="margin-top:18px">总分</div><div class="list">${ids.map(id => `<div class="row"><span class="who">${esc(pname(id))}${id === me() ? '（我）' : ''}</span><span class="n" style="font-size:26px;width:auto">${sc[id]}</span></div>`).join('')}</div>`;
+  return `<div class="h-cap" style="margin-top:18px">总分</div><div class="list">${ids.map(id => `<div class="row bscore" data-pid="${id}"><span class="who">${esc(pname(id))}${id === me() ? '（我）' : ''}</span><span class="n" style="font-size:26px;width:auto">${sc[id]}</span></div>`).join('')}</div>`;
 }
 const bluffRole = (b, id) => b?.smart === id ? 'smart' : b?.roles?.[id];
 function privateRoleCard(visible, badge, detail = '') {
@@ -665,7 +667,7 @@ function bluffHTML() {
       const info = `<span class="who">${esc(pname(id))}${warnTag(b, id)}</span>`;
       return canWarn && !warned.includes(id)
         ? `<button type="button" class="row" aria-pressed="${S.bWarn === id}" data-act="b-warn-pick" data-pid="${id}">${info}</button>`
-        : `<div class="row">${info}</div>`;
+        : `<div class="row" data-pid="${id}">${info}</div>`;
     }).join('') : '';
     return `
       ${isSmart ? rulesTop : ''}
@@ -948,6 +950,15 @@ function sheetHTML() {
     const my = players().find(p => p.id === me());
     inner = `<h2>改名字</h2><input type="text" id="renameInput" maxlength="12" value="${esc(my ? my.name : '')}">
       <div class="row2"><button class="btn b3" data-act="close">取消</button><button class="btn b1" data-act="rename-save">保存</button></div>`;
+  } else if (sh.type === 'scores') {
+    // 同分同名次
+    let rank = 0, last = null;
+    const rows = sh.list.map((p, i) => { if (p.balance !== last) { rank = i + 1; last = p.balance; } return { ...p, rank }; });
+    const pts = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
+    inner = `<h2>积分榜</h2>${rows.length ? `<div class="board">${rows.map(p => `<div class="brow ${p.me ? 'me' : ''} ${p.rank === 1 && p.balance > 0 ? 'top' : ''}">
+      <span class="brank">${p.rank}</span><span class="bname">${esc(p.name)}${p.me ? '<em>我</em>' : ''}${p.room_points ? `<small>本房间 ${pts(p.room_points)}</small>` : ''}</span>
+      <b class="bpts">${p.balance}</b></div>`).join('')}</div>` : '<p>房间里还没有人</p>'}
+      <button class="btn b3" data-act="close">关闭</button>`;
   } else if (sh.type === 'leave') {
     inner = `<h2>离开房间？</h2><p>用这台手机再打开链接，会回到原来的身份。</p>
       <div class="row2"><button class="btn b3" data-act="close">取消</button><button class="btn b1" data-act="leave-yes">离开</button></div>`;
@@ -1321,11 +1332,19 @@ async function handle(a, ds = {}, el) {
       case 'copy-code-link': toast(await copy(roomLink(ds.code)) ? '链接已复制' : '复制不了，长按房间号自己复制'); break;
       case 'copy-link': toast(await copy(roomLink(S.code)) ? '链接已复制' : '复制不了，长按地址自己复制'); break;
       case 'share': S.sheet = { type: 'share' }; renderOverlay(); break;
+      case 'scores': {
+        const r = await A.scores(S.code, S.token);
+        if (!r || r.ok === false) { toast(ERR[r && r.error] || ERR.scores_unavailable); break; }
+        S.sheet = { type: 'scores', list: r.players || [] }; renderOverlay(); break;
+      }
       case 'close': case 'close-bg': S.sheet = null; renderOverlay(); break;
       case 'goto': {
         if (!A.GAMES_READY.includes(ds.game)) { toast(ERR.not_ready); break; }
         S.inviteSeen = Math.max(S.inviteSeen || 0, (st().invite || {}).at || 0);
-        await act('goto', { game: ds.game }); break;
+        if (window.LdcMotion) LdcMotion.markGame(el);
+        const r = await act('goto', { game: ds.game });
+        if (window.LdcMotion && (!r || r.ok === false)) LdcMotion.markGame(null);
+        break;
       }
       case 'invite-dismiss': S.inviteSeen = +ds.at; S.sig = ''; render(); break;
       case 'pick': {
@@ -1381,8 +1400,10 @@ async function handle(a, ds = {}, el) {
       case 'w-reset': if (window.confirm('结束本局并返回设置？')) await act('w_reset'); break;
       case 'w-open-vote': case 'w-night': case 'w-vote': case 'w-shoot': {
         const w = st().werewolf;
-        if (w) await act(a.replaceAll('-', '_'), { game: w.game_no, night: w.night_no, step: w.step,
+        if (!w) break;
+        const r = await act(a.replaceAll('-', '_'), { game: w.game_no, night: w.night_no, step: w.step,
           ballot: w.ballot, player: ds.pid, mode: ds.mode });
+        if (a === 'w-vote' && ds.pid && ds.mode !== 'pass' && r && r.ok !== false && window.LdcMotion) LdcMotion.voteStamp(pname(ds.pid));
         break;
       }
       case 'u-start': await act('u_start'); break;
@@ -1391,7 +1412,10 @@ async function handle(a, ds = {}, el) {
       case 'u-target': S.uChoice = ds.pid; S.sig = ''; render(); break;
       case 'u-vote': {
         const u = st().undercover;
-        if (S.uChoice && u) await act('u_vote', { player: S.uChoice, round: u.round, ballot: u.ballot });
+        if (!S.uChoice || !u) break;
+        const pick = S.uChoice;
+        const r = await act('u_vote', { player: pick, round: u.round, ballot: u.ballot });
+        if (r && r.ok !== false && window.LdcMotion) LdcMotion.voteStamp(pname(pick));
         break;
       }
       case 'u-reset': if (window.confirm('结束本局并回到设置？')) await act('u_reset'); break;
@@ -1430,7 +1454,14 @@ async function handle(a, ds = {}, el) {
         LS.set(NAME_KEY, n); S.sheet = null; renderOverlay(); setData(r); A.bump(S.code); setTimeout(() => cleanEnter(S.code), 300); break;
       }
       case 'leave': S.sheet = { type: 'leave' }; renderOverlay(); break;
-      case 'leave-yes': { await A.leave(S.code, S.token); A.bump(S.code); goHome(); break; }
+      case 'leave-yes': {
+        await A.leave(S.code, S.token); A.bump(S.code);
+        S.sheet = null; renderOverlay();
+        if (window.LdcMotion) await LdcMotion.doorClose();
+        goHome();
+        if (window.LdcMotion) LdcMotion.doorOpen();
+        break;
+      }
     }
   } finally {
     busy.delete(a);

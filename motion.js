@@ -63,7 +63,8 @@ function snap(S) {
     diceDone: dc.done || [], dicePhase: dc.phase,
     truthQ: t.phase === 'question' && t.q ? (t.q.id || t.q.text) : null,
     king: k.king, kingRound: k.round, kingPhase: k.phase,
-    bPhase: b.phase, bRound: b.round, bVoid: !!b.void, warned: b.warned || [],
+    bPhase: b.phase, bRound: b.round, bVoid: !!b.void, warned: b.warned || [], bScores: b.scores || {},
+    uPrev: u.phase,
     uPhase: u.phase, uRound: u.round, uAlive: u.alive || [],
     wPhase: w.phase, wGame: w.game_no, wNight: w.night_no, wAlive: w.alive || [],
     invite: s.invite && s.invite.at,
@@ -83,13 +84,237 @@ function homeIn(root) {
     .from($$(root, '.home-sub'), { opacity: 0, y: 8, duration: .4 }, '-=.3')
     .from($$(root, 'main.screen > .push > *, main.screen > :not(.home-title):not(.home-sub):not(.push)'), { opacity: 0, y: 16, duration: .4, stagger: .05 }, '-=.2');
 }
-function lobbyIn(root) {
-  const tl = gsap.timeline({ defaults: { ease: 'power3.out', clearProps: CLEAR } });
-  tl.from($$(root, '.room-no'), { opacity: 0, y: 18, scale: .92, duration: .55 })
-    .from($$(root, '.share .chip'), { opacity: 0, y: 10, stagger: .06, duration: .3 }, '-=.3')
+function lobbyIn(root, opts = {}) {
+  const tl = gsap.timeline({ paused: !!opts.paused, defaults: { ease: 'power3.out', clearProps: CLEAR } });
+  if (!opts.skipNo) tl.from($$(root, '.room-no'), { opacity: 0, y: 18, scale: .92, duration: .55 });
+  tl.from($$(root, '.share .chip'), { opacity: 0, y: 10, stagger: .06, duration: .3 }, '-=.3')
     .from($$(root, '.people .p'), { scale: 0, duration: .45, ease: 'back.out(2.2)', stagger: { each: .06, amount: .5 } }, '-=.2')
     .from($$(root, '.games > *'), { opacity: 0, y: 26, duration: .45, stagger: .05 }, '-=.3')
     .from($$(root, '.foot, .install-guide-tip, .install-guide-short'), { opacity: 0, duration: .3 }, '-=.2');
+  return tl;
+}
+
+// ---------- 开局倒数 3 2 1 ----------
+const COUNT = 2.4;
+function countdown() {
+  const el = document.createElement('div');
+  el.className = 'fx-count';
+  el.innerHTML = ['3', '2', '1', '开始！'].map(t => `<b>${t}</b>`).join('');
+  fxLayer().appendChild(el);
+  const nums = $$(el, 'b');
+  const tl = gsap.timeline({ onComplete: () => { if (el.parentNode) el.parentNode.removeChild(el); } });
+  tl.fromTo(el, { opacity: 0 }, { opacity: 1, duration: .15 });
+  nums.forEach((n, i) => {
+    const last = i === nums.length - 1;
+    tl.fromTo(n, { scale: 2.4, opacity: 0 }, { scale: 1, opacity: 1, duration: .28, ease: 'back.out(2.4)' }, i ? '>' : '<')
+      .to(n, { scale: last ? 1.5 : .6, opacity: 0, duration: last ? .35 : .22, ease: 'power2.in' }, last ? '+=.25' : '+=.25');
+  });
+  tl.to(el, { opacity: 0, duration: .2 }, '-=.2');
+  return tl;
+}
+
+// ---------- 胜负揭晓：从上面撒彩带 ----------
+function confetti(delay = 0) {
+  const el = document.createElement('div');
+  el.className = 'fx-confetti';
+  fxLayer().appendChild(el);
+  const colors = ['--a1', '--a2', '--a3'].map(v => cssColor(v, 1)).concat(['#FFD25A', '#ffffff']);
+  const W = window.innerWidth, H = window.innerHeight, n = Math.round(Math.min(90, Math.max(50, W / 6)));
+  const tl = gsap.timeline({ delay, onComplete: () => { if (el.parentNode) el.parentNode.removeChild(el); } });
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('i');
+    const w = 6 + Math.random() * 6;
+    p.style.cssText = `left:${Math.random() * W}px;width:${w}px;height:${w * (1.3 + Math.random())}px;background:${colors[i % colors.length]};border-radius:${Math.random() < .3 ? '50%' : '2px'}`;
+    el.appendChild(p);
+    tl.fromTo(p, { y: -30 - Math.random() * 120, rotation: Math.random() * 360, rotationX: 0 },
+      { y: H + 40, x: (Math.random() - .5) * 160, rotation: '+=' + (360 + Math.random() * 540), rotationX: 720 * Math.random(),
+        duration: 1.6 + Math.random() * 1.2, ease: 'power1.in' }, Math.random() * .5);
+  }
+}
+
+// ---------- 警告牌：一张黄牌飞到被警告的人身上 ----------
+function yellowCard(name, target) {
+  const el = document.createElement('div');
+  el.className = 'fx-yellow';
+  el.innerHTML = '<i></i><span></span>';
+  $1(el, 'span').textContent = '警告 · ' + name;
+  fxLayer().appendChild(el);
+  const card = $1(el, 'i'), label = $1(el, 'span');
+  const W = window.innerWidth, H = window.innerHeight;
+  let tx = W / 2, ty = H / 2;
+  if (target) { const r = target.getBoundingClientRect(); if (r.bottom > 0 && r.top < H) { tx = r.left + r.width / 2; ty = r.top + r.height / 2; } }
+  gsap.set(card, { left: tx - 17, top: ty - 23 });
+  gsap.set(label, { left: tx, top: ty + 34, xPercent: -50 });
+  const tl = gsap.timeline({ onComplete: () => { if (el.parentNode) el.parentNode.removeChild(el); } });
+  tl.fromTo(card, { x: W / 2 - tx, y: H - ty + 60, rotation: 540, scale: 1.4 }, { x: 0, y: 0, rotation: -10, scale: 1, duration: .55, ease: 'power3.out' })
+    .to(card, { scale: 1.25, duration: .08, yoyo: true, repeat: 1 })
+    .fromTo(label, { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: .2 }, '<')
+    .to([card, label], { opacity: 0, duration: .35 }, '+=.7');
+  return tl;
+}
+
+// ---------- 真心话大冒险：几张牌洗一下，再抽出最上面一张 ----------
+function shuffleDraw(card) {
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'fx-deck';
+  fxLayer().appendChild(el);
+  const ghosts = [0, 1, 2].map(i => {
+    const g = document.createElement('i');
+    g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${Math.min(r.height, 220)}px`;
+    el.appendChild(g); return g;
+  });
+  gsap.set(card, { opacity: 0 });
+  const tl = gsap.timeline({ onComplete: () => { if (el.parentNode) el.parentNode.removeChild(el); } });
+  tl.from(ghosts, { y: -40, opacity: 0, duration: .25, stagger: .05, ease: 'power2.out' });
+  [[-70, 70, 0], [70, -70, 0]].forEach(xs => {
+    tl.to(ghosts, { x: i => xs[i], rotation: i => xs[i] / 10, duration: .14, ease: 'power1.inOut' })
+      .to(ghosts, { x: 0, rotation: 0, duration: .14, ease: 'power1.inOut' });
+  });
+  tl.to(ghosts[2], { y: -26, duration: .12 })
+    .to(ghosts, { opacity: 0, duration: .15 })
+    .fromTo(card, { rotationY: -90, opacity: 0, transformPerspective: 900 },
+      { rotationY: 0, opacity: 1, duration: .45, ease: 'back.out(1.6)', clearProps: CLEAR }, '<');
+}
+
+// ---------- 分数：从旧分跳到新分，旁边飘一个 +1 / −1 ----------
+function scoreFloat(root, tl, before, at) {
+  $$(root, '.bscore[data-pid]').forEach(row => {
+    const n = $1(row, '.n'); if (!n) return;
+    const to = +n.textContent.replace('−', '-'), from = +(before[row.dataset.pid] || 0), d = to - from;
+    if (!d || isNaN(to)) return;
+    const o = { v: from };
+    n.textContent = String(from);
+    tl.to(o, { v: to, duration: .6, ease: 'power1.out', onUpdate: () => { n.textContent = String(Math.round(o.v)); }, onComplete: () => { n.textContent = String(to); } }, at);
+    const tag = document.createElement('span');
+    tag.className = 'fx-delta ' + (d > 0 ? 'up' : 'down');
+    tag.textContent = (d > 0 ? '+' : '−') + Math.abs(d);
+    row.style.position = 'relative';
+    row.appendChild(tag);
+    tl.fromTo(tag, { opacity: 0, y: 6 }, { opacity: 1, y: -6, duration: .25 }, at)
+      .to(tag, { opacity: 0, y: -30, duration: .6, ease: 'power1.in', onComplete: () => tag.remove() }, at + .9);
+  });
+}
+
+// ---------- 大厅 → 游戏：点的那张游戏卡放大铺满屏幕，再淡出露出游戏页 ----------
+let zoomFrom = null;
+function markGame(card) {
+  if (!card) { zoomFrom = null; return; }
+  const cs = getComputedStyle(card), k = card.querySelector('.k');
+  zoomFrom = { t: Date.now(), rect: card.getBoundingClientRect(), bg: cs.backgroundColor, radius: cs.borderRadius,
+    border: cs.borderColor, glyph: k ? k.textContent : '', glyphColor: k ? getComputedStyle(k).color : '' };
+}
+function cardZoom(root) {
+  const z = zoomFrom; zoomFrom = null;
+  const el = document.createElement('div');
+  el.className = 'fx-zoom';
+  el.innerHTML = `<b>${z.glyph.replace(/[<>&"]/g, '')}</b>`;
+  // 卡片本身可能半透明，底下垫一层页面底色
+  el.style.cssText = `left:${z.rect.left}px;top:${z.rect.top}px;width:${z.rect.width}px;height:${z.rect.height}px;border-radius:${z.radius};border-color:${z.border}`;
+  el.style.setProperty('--zbg', z.bg);
+  $1(el, 'b').style.color = z.glyphColor;
+  fxLayer().appendChild(el);
+  const items = $$(root, 'main.screen > *');
+  gsap.timeline({ onComplete: () => { if (el.parentNode) el.parentNode.removeChild(el); } })
+    .to(el, { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight, borderRadius: 0, duration: .45, ease: 'power3.inOut' })
+    .to($1(el, 'b'), { scale: 3.2, duration: .45, ease: 'power3.inOut' }, 0)
+    .to($1(el, 'b'), { scale: 4, opacity: 0, duration: .3, ease: 'power2.in' })
+    .to(el, { opacity: 0, duration: .35, ease: 'power2.out' }, '<.05')
+    .fromTo(items, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .35, stagger: .04, ease: 'power2.out', clearProps: CLEAR, immediateRender: true }, '<');
+}
+
+// ---------- 投票：屏幕中间盖一个章 ----------
+function voteStamp(name) {
+  if (!on() || !name) return;
+  const el = document.createElement('div');
+  el.className = 'fx-stamp';
+  el.innerHTML = '<div><small>投给</small><b></b></div>';
+  $1(el, 'b').textContent = name;
+  fxLayer().appendChild(el);
+  const card = $1(el, 'div'), app = document.getElementById('app');
+  const tl = gsap.timeline({ onComplete: () => { if (el.parentNode) el.parentNode.removeChild(el); } });
+  tl.fromTo(card, { scale: 2.6, rotation: -2, opacity: 0 }, { scale: 1, rotation: -9, opacity: 1, duration: .32, ease: 'power4.in' });
+  if (app) tl.to(app, { keyframes: { y: [0, 7, -3, 1, 0] }, duration: .28, ease: 'none', clearProps: 'transform' });
+  tl.to(card, { opacity: 0, scale: .92, duration: .35, ease: 'power2.in' }, '+=.55');
+}
+
+// ---------- 离开房间：门关上，换到首页后再拉开 ----------
+function doorHalves(text) {
+  const el = document.createElement('div');
+  el.className = 'fx-door';
+  el.innerHTML = '<i class="fx-door-l"></i><i class="fx-door-r"></i><div class="fx-door-no"><small></small></div>';
+  $1(el, 'small').textContent = text || '';
+  fxLayer().appendChild(el);
+  return el;
+}
+let closing = null;
+function doorClose() {
+  if (!on()) return Promise.resolve();
+  const el = closing = doorHalves('下次见');
+  return new Promise(res => {
+    gsap.timeline({ onComplete: res })
+      .fromTo($1(el, '.fx-door-l'), { xPercent: -100 }, { xPercent: 0, duration: .5, ease: 'power3.inOut' })
+      .fromTo($1(el, '.fx-door-r'), { xPercent: 100 }, { xPercent: 0, duration: .5, ease: 'power3.inOut' }, 0)
+      .from($1(el, 'small'), { opacity: 0, y: 8, duration: .3 }, '-=.15')
+      .to({}, { duration: .25 });
+  });
+}
+function doorOpen() {
+  const el = closing; closing = null;
+  if (!el) return;
+  if (!on()) { if (el.parentNode) el.parentNode.removeChild(el); return; }
+  gsap.timeline({ onComplete: () => { if (el.parentNode) el.parentNode.removeChild(el); } })
+    .to($1(el, 'small'), { opacity: 0, duration: .15 })
+    .to($1(el, '.fx-door-l'), { xPercent: -100, duration: .55, ease: 'power3.inOut' }, '<.05')
+    .to($1(el, '.fx-door-r'), { xPercent: 100, duration: .55, ease: 'power3.inOut' }, '<');
+}
+
+// ---------- 进入房间：门合着 → 房间号一位位落下 → 门向两边打开，房间号飞到大厅顶上 ----------
+// 只在「刚进这个房间」时播：app.js 进房前会记 ldc_enter_fx；同一个标签页里刷新不重播
+function shouldDoor(code) {
+  try {
+    const flag = sessionStorage.getItem('ldc_enter_fx'), seen = sessionStorage.getItem('ldc_seen_room');
+    sessionStorage.removeItem('ldc_enter_fx');
+    sessionStorage.setItem('ldc_seen_room', code);
+    return flag === code || seen !== code;
+  } catch (e) { return false; }
+}
+function roomDoor(root, code, inLobby) {
+  const el = document.createElement('div');
+  el.className = 'fx-door';
+  el.innerHTML = '<i class="fx-door-l"></i><i class="fx-door-r"></i><div class="fx-door-no"><small>房间</small><b>'
+    + [...String(code)].map(ch => `<span>${ch.replace(/[<>&"]/g, '')}</span>`).join('') + '</b></div>';
+  fxLayer().appendChild(el);
+  const no = $1(el, '.fx-door-no'), digits = $$(el, '.fx-door-no b span'), label = $1(el, '.fx-door-no small');
+  const target = inLobby ? $1(root, '.room-no') : null;
+  const rest = inLobby ? lobbyIn(root, { paused: true, skipNo: !!target }) : null;
+  if (target) gsap.set(target, { opacity: 0 });
+  const done = () => {
+    if (el.parentNode) el.parentNode.removeChild(el);
+    if (target) gsap.set(target, { clearProps: 'opacity' });
+    if (rest && rest.progress() < 1 && !rest.isActive()) rest.play();
+  };
+  const tl = gsap.timeline({ onComplete: done });
+  tl.from(label, { opacity: 0, y: 8, duration: .25, ease: 'power2.out' })
+    .from(digits, { y: -60, opacity: 0, scale: 1.6, duration: .4, stagger: .06, ease: 'back.out(2.4)' }, '-=.1')
+    .to(digits, { keyframes: { opacity: [1, .35, 1, .6, 1] }, duration: .3, ease: 'none' }, '+=.05')
+    .addLabel('open', '+=.1')
+    .to($1(el, '.fx-door-l'), { xPercent: -100, duration: .6, ease: 'power3.inOut' }, 'open')
+    .to($1(el, '.fx-door-r'), { xPercent: 100, duration: .6, ease: 'power3.inOut' }, 'open')
+    .to(label, { opacity: 0, duration: .2 }, 'open');
+  if (target) {
+    // 飞到大厅里房间号的位置和大小
+    const a = $1(no, 'b').getBoundingClientRect(), b = target.getBoundingClientRect();
+    tl.to(no, { x: (b.left + b.width / 2) - (a.left + a.width / 2), y: (b.top + b.height / 2) - (a.top + a.height / 2),
+      scale: b.height / a.height, duration: .6, ease: 'power3.inOut' }, 'open');
+  } else {
+    tl.to(no, { scale: .6, opacity: 0, duration: .45, ease: 'power2.in' }, 'open');
+  }
+  if (rest) tl.call(() => rest.play(), null, 'open+=.35');
+  else tl.call(() => enter(root), null, 'open+=.3');
+  // 点一下跳过
+  el.addEventListener('pointerdown', () => tl.progress(1), { once: true });
 }
 
 // ---------- 各游戏的关键一刻 ----------
@@ -138,7 +363,7 @@ function stamp(el, tl, at) {
   if (!el) return;
   tl.from(el, { scale: 2.6, rotation: -10, opacity: 0, duration: .4, ease: 'power4.in', transformOrigin: '30% 60%', clearProps: CLEAR }, at);
 }
-function bluffReveal(root, isVoid) {
+function bluffReveal(root, isVoid, before) {
   if (isVoid) { enter(root); return; }
   const tl = gsap.timeline({ delay: .1 });
   const title = $1(root, 'main.screen > .h-title');
@@ -150,6 +375,7 @@ function bluffReveal(root, isVoid) {
     .from($$(root, '.list.reveal .rtag'), { rotationX: 90, opacity: 0, stagger: .12, duration: .35, ease: 'back.out(2)', transformPerspective: 400, clearProps: CLEAR }, '-=.3');
   $$(root, '.list.reveal .st.ok, .list.reveal .st.neg').forEach(el => countUp(tl, el, '-=.3'));
   tl.from($$(root, '.list.reveal .wtag'), { scale: 0, duration: .3, ease: 'back.out(3)', clearProps: 'transform' }, '<');
+  if (before) scoreFloat(root, tl, before, tl.duration() + .1);
 }
 function finalRank(root) {
   const rows = $$(root, '.frow').reverse(), tl = gsap.timeline({ delay: .1 });
@@ -176,10 +402,13 @@ function resultStamp(root) {
     .from($$(root, 'main.screen > .list .tag'), { rotationX: 90, opacity: 0, duration: .3, stagger: .07, transformPerspective: 400, clearProps: CLEAR }, '-=.3')
     .from($$(root, 'main.screen > .push, main.screen > .timer-row'), { opacity: 0, duration: .3, clearProps: 'opacity' });
 }
-function roleFlip(el, delay = 0) {
+function dealCard(el, delay = 0) {
   if (!el) return;
-  gsap.fromTo(el, { rotationY: 90, scale: .9, opacity: 0, transformPerspective: 800 },
-    { rotationY: 0, scale: 1, opacity: 1, duration: .65, delay, ease: 'back.out(1.5)', clearProps: CLEAR });
+  gsap.timeline({ delay })
+    .fromTo(el, { x: () => window.innerWidth * .7, y: () => -window.innerHeight * .6, rotation: 38, scale: .7, opacity: 0 },
+      { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1, duration: .6, ease: 'power3.out' })
+    .to(el, { scaleX: 0, duration: .13, ease: 'power1.in' })
+    .to(el, { scaleX: 1, duration: .2, ease: 'back.out(2)', clearProps: CLEAR });
 }
 
 // ---------- 全屏效果（不挡点击） ----------
@@ -226,32 +455,52 @@ function special(p, c, root) {
   const same = p && p.view === c.view && p.code === c.code;
   const sameGame = same && p.game === c.game;
   if (c.view === 'home') { homeIn(root); return true; }
+  if (c.view === 'room' && !same && shouldDoor(c.code)) { roomDoor(root, c.code, c.game === null); return true; }
   if (c.view === 'room' && c.game === null) { lobbyIn(root); return true; }
+  if (c.view === 'room' && same && p.game === null && c.game && zoomFrom && Date.now() - zoomFrom.t < 5000) { cardZoom(root); return true; }
+  if (c.game === 'dice' && c.dicePhase === 'rolling' && sameGame && p.dicePhase === 'ready') {
+    const items = $$(root, 'main.screen > *');
+    gsap.set(items, { opacity: 0 });
+    countdown().add(() => { gsap.set(items, { clearProps: 'opacity' }); enter(root); }, COUNT - .3);
+    return true;
+  }
+  if (c.game === 'bluff' && c.bPhase === 'recruit' && sameGame && p.bPhase === 'setup') {
+    const items = $$(root, 'main.screen > *');
+    gsap.set(items, { opacity: 0 });
+    countdown().add(() => { gsap.set(items, { clearProps: 'opacity' }); enter(root); }, COUNT - .3);
+    return true;
+  }
+  if (c.game === 'undercover' && c.uPhase === 'discuss' && sameGame && (p.uPhase === 'setup' || p.uPhase === 'result')) {
+    const card = $1(root, 'main.screen > .qcard'), items = $$(root, 'main.screen > *');
+    gsap.set(items, { opacity: 0 });
+    countdown().add(() => { gsap.set(items.filter(x => x !== card), { clearProps: 'opacity' }); enter(root, [card]); dealCard(card); }, COUNT - .3);
+    return true;
+  }
   if (c.game === 'dice' && c.dicePhase === 'reveal' && sameGame && p.dicePhase !== 'reveal') { diceReveal(root); return true; }
   if (c.game === 'truth' && c.truthQ && c.truthQ !== (sameGame ? p.truthQ : null)) {
-    const card = $1(root, 'main.screen > .qcard'); enter(root, [card]); cardDraw(card, .1); return true;
+    const card = $1(root, 'main.screen > .qcard'); enter(root, [card]); shuffleDraw(card); return true;
   }
   if (c.game === 'king' && c.kingPhase === 'command' && (!sameGame || p.king !== c.king || p.kingRound !== c.kingRound || p.kingPhase === 'setup')) { kingNew(root); return true; }
   if (c.game === 'king' && c.kingPhase === 'challenge' && sameGame && p.kingPhase !== 'challenge') {
     const card = $1(root, 'main.screen > .qcard'); enter(root, [card]); cardDraw(card, .1); return true;
   }
   if (c.game === 'bluff' && sameGame && p.bPhase !== c.bPhase) {
-    if (c.bPhase === 'roles') { const card = $1(root, '.rolecard'); enter(root, [card]); roleFlip(card, .1); return true; }
+    if (c.bPhase === 'roles') { const card = $1(root, '.rolecard'); enter(root, [card]); dealCard(card, .1); return true; }
     if (c.bPhase === 'think') {
       const card = $1(root, 'main.screen > .qcard'); enter(root, [card]); cardDraw(card, .1);
       gsap.from($$(card, '.qhint'), { scale: 0, duration: .35, delay: .6, stagger: .08, ease: 'back.out(2.5)', clearProps: 'transform' });
       return true;
     }
-    if (c.bPhase === 'reveal') { bluffReveal(root, c.bVoid); return true; }
+    if (c.bPhase === 'reveal') { bluffReveal(root, c.bVoid, p.bScores); return true; }
     if (c.bPhase === 'final') { finalRank(root); return true; }
   }
   if (c.game === 'undercover' && sameGame) {
-    if (c.uPhase === 'result' && p.uPhase !== 'result') { resultStamp(root); return true; }
-    if (c.uPhase === 'discuss' && p.uRound !== c.uRound) { const card = $1(root, 'main.screen > .qcard'); enter(root, [card]); roleFlip(card, .1); return true; }
+    if (c.uPhase === 'result' && p.uPhase !== 'result') { resultStamp(root); confetti(.35); return true; }
+    if (c.uPhase === 'discuss' && p.uRound !== c.uRound) { const card = $1(root, 'main.screen > .qcard'); enter(root, [card]); dealCard(card, .1); return true; }
   }
   if (c.game === 'werewolf' && sameGame) {
-    if (c.wPhase === 'result' && p.wPhase !== 'result') { resultStamp(root); return true; }
-    if (c.wGame !== p.wGame) { const card = $1(root, '.bluff-word-card'); enter(root, [card]); roleFlip(card, .3); return true; }
+    if (c.wPhase === 'result' && p.wPhase !== 'result') { resultStamp(root); confetti(.35); return true; }
+    if (c.wGame !== p.wGame) { const card = $1(root, '.bluff-word-card'); enter(root, [card]); dealCard(card, .2); return true; }
   }
   return false;
 }
@@ -271,9 +520,13 @@ function incremental(p, c, root) {
     });
   }
   if (c.game === 'bluff' && c.warned.length > p.warned.length) {
-    const tags = $$(root, '.wtag');
-    gsap.from(tags, { scale: 0, rotation: -20, duration: .4, ease: 'back.out(3)', clearProps: 'transform' });
-    tags.forEach(t => { const row = t.closest('.row,.cand'); if (row) shake(row, .2); });
+    c.warned.filter(id => !p.warned.includes(id)).forEach(id => {
+      const row = $1(root, `[data-pid="${CSS.escape(id)}"]`), tag = row && $1(row, '.wtag');
+      if (tag) gsap.set(tag, { opacity: 0 });
+      const tl = yellowCard(helpers.pname(id), tag || row);
+      if (tag) tl.fromTo(tag, { scale: 0, rotation: -20, opacity: 1 }, { scale: 1, rotation: 0, duration: .35, ease: 'back.out(3)', clearProps: CLEAR }, .6);
+      if (row) shake(row, .65, tl);
+    });
   }
 }
 function run(S, root) {
@@ -325,8 +578,22 @@ function overlayRun(S, el) {
   if (sheet && sheet !== p.sheet) {
     gsap.from($$(el, '.sheet-bg'), { opacity: 0, duration: .25, clearProps: 'opacity' });
     gsap.from($$(el, '.sheet'), { yPercent: 100, duration: .4, ease: 'power3.out', clearProps: 'transform' });
+    if (sheet === 'scores') boardIn(el);
   }
   if (menu && !p.menu) gsap.from($$(el, '.menu'), { opacity: 0, scale: .9, y: -8, transformOrigin: 'top right', duration: .25, ease: 'back.out(2)', clearProps: CLEAR });
+}
+function boardIn(el) {
+  const rows = $$(el, '.brow').reverse(), tl = gsap.timeline({ delay: .3 });
+  const gap = Math.min(.18, 1.4 / Math.max(rows.length, 1));
+  gsap.set(rows, { opacity: 0 });
+  rows.forEach((r, i) => {
+    const top = r.classList.contains('top'), at = i * gap + (top && i === rows.length - 1 ? .2 : 0);
+    tl.fromTo(r, { opacity: 0, y: 26, scale: top ? .9 : 1 }, { opacity: 1, y: 0, scale: 1, duration: .4, ease: top ? 'back.out(2)' : 'power3.out', clearProps: CLEAR }, at)
+      .from($1(r, '.brank'), { scale: 0, rotation: top ? -180 : 0, duration: .35, ease: 'back.out(2.5)', clearProps: 'transform' }, at + .1);
+    const n = $1(r, '.bpts'); if (n) countUp(tl, n, at + .1, .6);
+  });
+  const first = rows.filter(r => r.classList.contains('top'));
+  if (first.length) tl.fromTo(first, { boxShadow: `0 0 0 0 ${cssColor('--a3', 0)}` }, { boxShadow: `0 0 22px 2px ${cssColor('--a3', .5)}`, duration: .45, yoyo: true, repeat: 1, clearProps: 'boxShadow' });
 }
 function toast(el) {
   if (!on() || !el) return;
@@ -343,5 +610,6 @@ function modal(el) {
   gsap.from($$(el, '.modal'), { scale: .85, y: 20, duration: .4, ease: 'back.out(2)', clearProps: 'transform' });
 }
 
-window.LdcMotion = { init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal };
+window.LdcMotion = { init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
+  markGame, voteStamp, doorClose, doorOpen };
 })();

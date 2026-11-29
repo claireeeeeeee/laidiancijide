@@ -94,7 +94,18 @@ function adminHTML() {
     <span class="who">${esc(u.nickname)}</span><span>${u.balance} 分 · ${u.games} 局</span></button>`).join(''):'<p class="note">没有匹配的用户。</p>')+'</div>':''}
     ${button('admin-exit','退出后台')}`;
 }
+let shownView=null, renamedFrom=null;
 function render() {
+  render2();
+  // 动画：刚打开主页播一次进场；刚改完昵称播头像翻转
+  const M=window.LdcAccountMotion, now=adminMode?'admin':(view==='profile'&&!profile?'loading':view);
+  if (M && now==='profile') {
+    if (renamedFrom!==null) M.renamed(page,renamedFrom);
+    else if (shownView!=='profile') M.profileIn(page);
+  }
+  renamedFrom=null; shownView=now;
+}
+function render2() {
   back.hidden=!adminMode && !A.state.user;
   if (adminMode) { page.innerHTML=adminHTML(); return; }
   if (view==='entry') page.innerHTML=loginHTML();
@@ -144,6 +155,7 @@ async function run(callback) {
   busy=true;
   try { await callback(); } finally { busy=false; }
 }
+if (window.LdcAccountMotion) LdcAccountMotion.smoothDetails(page);
 page.addEventListener('change',event=>{
   if (event.target.name==='period') document.querySelector('#ledger-dates').hidden=event.target.value!=='custom';
 });
@@ -159,9 +171,10 @@ page.addEventListener('submit',event=>{
         break;
       }
       case 'rename': {
+        const old=profile?.user?.nickname || A.state.user?.nickname || '';
         const out=await A.account('rename',values);
         if (!out.ok) return fail(out);
-        await readProfile(); break;
+        renamedFrom=old; await readProfile(); break;
       }
       case 'ledger-filter': filters=values; await readLedger(); break;
       case 'admin-login':
