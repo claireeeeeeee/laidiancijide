@@ -169,6 +169,23 @@ function result(page, blankId, live) {
 }
 
 // render() 之后调用：info = { data, history, settingForm, mine }（落地页 data 为空）
+
+// 开局按钮从灰变亮：弹一下，外圈闪两次光，告诉大家可以开始了
+let startPrev = {};
+function readyPop(b) {
+  gsap.timeline()
+    .fromTo(b, { scale: 1 }, { scale: 1.08, duration: .18, ease: 'power2.out', yoyo: true, repeat: 1, clearProps: 'transform' })
+    .fromTo(b, { boxShadow: `0 0 0 0 ${cssColor('--a2', .75)}` }, { boxShadow: `0 0 0 16px ${cssColor('--a2', 0)}`, duration: .7, ease: 'power2.out', repeat: 1, clearProps: 'boxShadow' }, 0);
+}
+function startWatch(root, sel, same) {
+  const now = {};
+  $$(root, sel).forEach(b => {
+    const k = (b.dataset.act || b.dataset.draw) + (b.dataset.mode || '');
+    now[k] = b.disabled;
+    if (same && on() && startPrev[k] === true && !b.disabled) readyPop(b);
+  });
+  startPrev = now;
+}
 function after(page, info) {
   const d = info && info.data;
   const c = d ? {
@@ -177,6 +194,7 @@ function after(page, info) {
     players: d.players.map(p => p.id), voted: (d.voted || []).length, mine: !!info.mine, st: statuses(page)
   } : { landing: true, page: 'landing', players: [], st: {} };
   const p = prev; prev = c;
+  if (page) startWatch(page, 'button[data-draw="start"]', p && !p.landing && !c.landing && p.game === c.game);
   if (!on() || !page) return;
   if (!p || p.page !== c.page) {
     if (c.landing || !d) { enter(page); return; }

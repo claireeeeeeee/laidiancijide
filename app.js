@@ -757,7 +757,7 @@ function undercoverHTML() {
     <h1 class="h-title disp">谁是卧底</h1>
     <details class="rules" open><summary class="rules-h">怎么玩</summary><div class="rules-b">
       <p>4–7 人有 1 名卧底，8 人及以上有 2 名。每个人只看到自己的词，只有卧底拿到不同的词。</p>
-      <p>线下描述词语，不能直接说出原词。说完后投票，在线玩家全部提交后结算。得票最高的人出局。平票重投一次，再平票就回到讨论。</p>
+      <p>线下描述词语，不能直接说出原词。开局直接投票，在线玩家全部提交后结算。得票最高的人出局。平票重投一次，再平票就本轮无人出局，重新投票。</p>
       <p>找出所有卧底，平民获胜。场上卧底人数追平或超过平民时，卧底获胜。</p>
       <p>开启白板后，一位玩家抽到空白词卡。白板与卧底同阵营，胜负判定只比较平民和卧底的人数。</p>
     </div></details>
@@ -789,9 +789,9 @@ function undercoverHTML() {
   const notice = `${status ? `<p class="note">${status}</p>` : ''}
     ${away.length ? `<p class="note" role="status">有 ${away.length} 位玩家暂时离线，投票继续。</p>` : ''}`;
   const recovery = canReset ? '<button class="link" data-act="u-reset">结束本局，回到设置</button>' : '';
-  if (u.phase === 'discuss') return `${title}<h1 class="h-title disp">线下描述</h1>
+  if (u.phase === 'discuss') return `${title}<h1 class="h-title disp">投票</h1>
     ${privateCard}${notice}
-    <div class="push stack">${alive ? '<button class="btn b1" data-act="u-open-vote">描述结束，开始投票</button>'
+    <div class="push stack">${alive ? '<p class="note">正在打开投票…</p>'
       : '<p class="note">你已出局，可以留在房间看结果。</p>'}${recovery}</div>`;
 
   const voted = u.voted.includes(my);
@@ -879,8 +879,8 @@ function werewolfHTML() {
         ${pass('w-night','今晚不用药')}`;
     } else body = `<p class="note">${alive ? '等待夜间行动结束。' : '你已出局，可以继续查看进度。'}</p>`;
   } else if (w.phase === 'day') {
-    title = `第 ${w.night_no} 天讨论`;
-    body = alive ? '<button class="btn b1" data-act="w-open-vote">讨论结束，开始投票</button>' : '<p class="note">你已出局。</p>';
+    title = '放逐投票';
+    body = alive ? '<p class="note">正在打开投票…</p>' : '<p class="note">你已出局。</p>';
   } else if (w.phase === 'vote') {
     title = w.runoff ? '平票重投' : '放逐投票';
     const onlineVoters = w.alive.filter(id => online.includes(id));
@@ -975,12 +975,31 @@ function menuHTML() {
 function renderOverlay() { overlay.innerHTML = sheetHTML() + menuHTML(); if (window.LdcMotion) LdcMotion.overlayRun(S, overlay); }
 
 // ---------- 渲染 ----------
+// 谁是卧底 / 狼人杀：线下点名发言，网页直接进投票
+let openTimer = null;
+function pendingOpen() {
+  if (S.view !== 'room') return null;
+  const g = myGame(), s = st(), my = me();
+  if (g === 'undercover') { const u = s.undercover; return u && u.phase === 'discuss' && u.alive.includes(my) ? ['u_open_vote', {}] : null; }
+  if (g === 'werewolf') { const w = s.werewolf; return w && w.phase === 'day' && w.alive.includes(my) ? ['w_open_vote', { game: w.game_no, night: w.night_no }] : null; }
+  return null;
+}
+function autoOpenVote() {
+  if (openTimer || !pendingOpen()) return;
+  const go = async () => {
+    const p = pendingOpen();
+    if (p) { try { await act(p[0], p[1], true); } catch (e) {} }
+    openTimer = pendingOpen() ? setTimeout(go, 800) : null;
+  };
+  openTimer = setTimeout(go, 0);
+}
 function render() {
   const keepCode = $('#codeInput') ? $('#codeInput').value : '';
   const kingFocused = document.activeElement?.id === 'kingText';
   const kingSelection = kingFocused ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
   app.innerHTML = S.view === 'home' ? homeHTML() : S.view === 'name' ? nameHTML() : S.view === 'room' ? roomHTML() : '';
   if (window.LdcMotion) LdcMotion.run(S, app);
+  autoOpenVote();
   if (S.view === 'home') { const i = $('#codeInput'); if (i) { i.value = keepCode; paintBoxes(); } }
   if (kingSelection && $('#kingText')) { $('#kingText').focus(); $('#kingText').setSelectionRange(...kingSelection); }
   S.flicked = true;
@@ -1307,7 +1326,11 @@ async function handle(a, ds = {}, el) {
         overlay.querySelector('[data-act="sound-toggle"]')?.focus();
         break;
       }
-      case 'set-skin': setSkin(ds.skin); S.menu = false; renderOverlay(); break;
+      case 'set-skin': {
+        const swap = () => { setSkin(ds.skin); S.menu = false; renderOverlay(); };
+        if (window.LdcMotion && LdcMotion.skinSwap) LdcMotion.skinSwap(el, swap); else swap();
+        break;
+      }
       case 'home': goHome(); break;
       case 'join': {
         const v = ($('#codeInput') || {}).value || '';

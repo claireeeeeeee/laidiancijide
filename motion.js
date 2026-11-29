@@ -470,7 +470,7 @@ function special(p, c, root) {
     countdown().add(() => { gsap.set(items, { clearProps: 'opacity' }); enter(root); }, COUNT - .3);
     return true;
   }
-  if (c.game === 'undercover' && c.uPhase === 'discuss' && sameGame && (p.uPhase === 'setup' || p.uPhase === 'result')) {
+  if (c.game === 'undercover' && ['discuss', 'vote'].includes(c.uPhase) && sameGame && (p.uPhase === 'setup' || p.uPhase === 'result')) {
     const card = $1(root, 'main.screen > .qcard'), items = $$(root, 'main.screen > *');
     gsap.set(items, { opacity: 0 });
     countdown().add(() => { gsap.set(items.filter(x => x !== card), { clearProps: 'opacity' }); enter(root, [card]); dealCard(card); }, COUNT - .3);
@@ -496,7 +496,7 @@ function special(p, c, root) {
   }
   if (c.game === 'undercover' && sameGame) {
     if (c.uPhase === 'result' && p.uPhase !== 'result') { resultStamp(root); confetti(.35); return true; }
-    if (c.uPhase === 'discuss' && p.uRound !== c.uRound) { const card = $1(root, 'main.screen > .qcard'); enter(root, [card]); dealCard(card, .1); return true; }
+    if (['discuss', 'vote'].includes(c.uPhase) && p.uRound !== c.uRound) { const card = $1(root, 'main.screen > .qcard'); enter(root, [card]); dealCard(card, .1); return true; }
   }
   if (c.game === 'werewolf' && sameGame) {
     if (c.wPhase === 'result' && p.wPhase !== 'result') { resultStamp(root); confetti(.35); return true; }
@@ -529,9 +529,27 @@ function incremental(p, c, root) {
     });
   }
 }
+
+// 开局按钮从灰变亮：弹一下，外圈闪两次光，告诉大家可以开始了
+let startPrev = {};
+function readyPop(b) {
+  gsap.timeline()
+    .fromTo(b, { scale: 1 }, { scale: 1.08, duration: .18, ease: 'power2.out', yoyo: true, repeat: 1, clearProps: 'transform' })
+    .fromTo(b, { boxShadow: `0 0 0 0 ${cssColor('--a2', .75)}` }, { boxShadow: `0 0 0 16px ${cssColor('--a2', 0)}`, duration: .7, ease: 'power2.out', repeat: 1, clearProps: 'boxShadow' }, 0);
+}
+function startWatch(root, sel, same) {
+  const now = {};
+  $$(root, sel).forEach(b => {
+    const k = (b.dataset.act || b.dataset.draw) + (b.dataset.mode || '');
+    now[k] = b.disabled;
+    if (same && on() && startPrev[k] === true && !b.disabled) readyPop(b);
+  });
+  startPrev = now;
+}
 function run(S, root) {
   const c = snap(S), p = prev;
   prev = c;
+  if (root) startWatch(root, 'button[data-act$="-start"]', p && p.view === c.view && p.code === c.code && p.game === c.game);
   const hasModal = !!$1(root, '.modal-bg'), modalNew = hasModal && !prevModal;
   prevModal = hasModal;
   if (!on() || !root) return;
@@ -555,7 +573,7 @@ function run(S, root) {
   if (c.game === 'werewolf' && c.wGame === p.wGame) {
     const out = p.wAlive.filter(id => !c.wAlive.includes(id));
     let t = 0;
-    if (c.wPhase === 'day' && p.wPhase === 'night') { night('天亮了', false); t = 1.3; }
+    if ((c.wPhase === 'day' || c.wPhase === 'vote') && p.wPhase === 'night') { night('天亮了', false); t = 1.3; }
     if (out.length) { outCard(out, t); t += 2.1; }
     if (c.wPhase === 'night' && p.wPhase !== 'night') night(`第 ${c.wNight} 夜 · 天黑请闭眼`, true, t);
   } else if (c.game === 'werewolf' && c.wPhase === 'night' && c.wGame !== p.wGame) {
@@ -595,6 +613,20 @@ function boardIn(el) {
   const first = rows.filter(r => r.classList.contains('top'));
   if (first.length) tl.fromTo(first, { boxShadow: `0 0 0 0 ${cssColor('--a3', 0)}` }, { boxShadow: `0 0 22px 2px ${cssColor('--a3', .5)}`, duration: .45, yoyo: true, repeat: 1, clearProps: 'boxShadow' });
 }
+// 换主题：新配色从点的位置圆形扩散到整页（浏览器不支持就直接换）
+let skinVT = null;
+function skinSwap(from, swap) {
+  if (!on() || !document.startViewTransition || document.visibilityState !== 'visible' || skinVT) { if (skinVT) skinVT.skipTransition(); swap(); return; }
+  const r = from && from.getBoundingClientRect();
+  const x = r ? r.left + r.width / 2 : innerWidth / 2, y = r ? r.top + r.height / 2 : 0;
+  const end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const vt = skinVT = document.startViewTransition(swap);
+  vt.finished.finally(() => { if (skinVT === vt) skinVT = null; });
+  vt.ready.then(() => {
+    document.documentElement.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
+      { duration: 650, easing: 'cubic-bezier(.65,0,.35,1)', pseudoElement: '::view-transition-new(root)' });
+  }).catch(() => {});
+}
 function toast(el) {
   if (!on() || !el) return;
   gsap.fromTo(el, { xPercent: -50, x: 0, y: -18, opacity: 0 }, { xPercent: -50, y: 0, opacity: 1, duration: .35, ease: 'back.out(2)', clearProps: CLEAR });
@@ -610,6 +642,6 @@ function modal(el) {
   gsap.from($$(el, '.modal'), { scale: .85, y: 20, duration: .4, ease: 'back.out(2)', clearProps: 'transform' });
 }
 
-window.LdcMotion = { init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
+window.LdcMotion = { skinSwap, init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
   markGame, voteStamp, doorClose, doorOpen };
 })();
