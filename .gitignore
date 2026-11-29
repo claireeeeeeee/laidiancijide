@@ -31,3 +31,6 @@
 !vendor/gsap.min.js
 !drawing-motion.js
 !account-motion.js
+!push.js
+!sw.js
+!manifest.webmanifest

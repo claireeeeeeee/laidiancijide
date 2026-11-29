@@ -934,7 +934,7 @@ function sheetHTML() {
     try { const q = window.qrcode(0, 'M'); q.addData(roomLink(S.code)); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) {}
     inner = `<h2>邀请朋友</h2><div class="big-code disp">${esc(S.code)}</div>
       ${qr ? `<div class="qr">${qr}</div>` : ''}<div class="url">${esc(roomLink(S.code))}</div>
-      <button class="btn b1" data-act="copy-link">复制链接</button><button class="btn b3" data-act="close">关闭</button>`;
+      <button class="btn b1" data-act="copy-link">复制链接</button>${window.LdcPush && LdcPush.visible() ? '<button class="btn b2" data-act="push-invite">通知房间里的人</button>' : ''}<button class="btn b3" data-act="close">关闭</button>`;
   } else if (sh.type === 'create') {
     inner = `<h2>创建房间</h2><input type="text" id="newCode" inputmode="numeric" maxlength="6" placeholder="想要的房间号，不填就随机">
       <div class="row2"><button class="btn b3" data-act="close">取消</button><button class="btn b1" data-act="admin-create-go">创建</button></div>`;
@@ -970,7 +970,8 @@ function menuHTML() {
   const cur = document.documentElement.dataset.skin;
   return `<div class="menu" role="menu">${SKINS.map(([k, n]) => `<button role="menuitemradio" aria-checked="${k === cur}" data-act="set-skin" data-skin="${k}">
     <i style="background:${k === 'night' ? 'linear-gradient(135deg,#FF4FA3 50%,#3EE6E0 50%)' : k === 'oc' ? 'linear-gradient(135deg,#FF9A3C 50%,#104E8B 50%)' : 'linear-gradient(135deg,#FFCEE3 0 33%,#678EC9 33% 66%,#262277 66%)'}"></i>${n}</button>`).join('')}
-    <button class="sound-toggle" role="menuitemcheckbox" aria-checked="${sound.enabled}" data-act="sound-toggle">音效 <span>${sound.enabled ? '开' : '关'}</span></button></div>`;
+    <button class="sound-toggle" role="menuitemcheckbox" aria-checked="${sound.enabled}" data-act="sound-toggle">音效 <span>${sound.enabled ? '开' : '关'}</span></button>
+    ${window.LdcPush && LdcPush.visible() ? `<button class="sound-toggle" role="menuitemcheckbox" aria-checked="${!!S.pushOn}" data-act="push-toggle">消息通知 <span>${S.pushOn ? '开' : '关'}</span></button>` : ''}</div>`;
 }
 function renderOverlay() { overlay.innerHTML = sheetHTML() + menuHTML(); if (window.LdcMotion) LdcMotion.overlayRun(S, overlay); }
 
@@ -1127,6 +1128,11 @@ function startRoom() {
     history.replaceState(null, '', link);
     if (myGame() !== 'truth') act('goto', { game: 'truth' });
     else { S.sig = ''; render(); }
+  }
+  const go = link.searchParams.get('go');
+  if (go) {
+    link.searchParams.delete('go'); history.replaceState(null, '', link);
+    if (A.GAMES_READY.includes(go) && myGame() !== go) act('goto', { game: go }, true);
   }
   stopRoom();
   unsub = A.subscribe(S.code, () => { clearTimeout(bumpTimer); bumpTimer = setTimeout(refresh, 120); });
@@ -1314,12 +1320,28 @@ document.addEventListener('click', e => {
 
 const busy = new Set();
 async function handle(a, ds = {}, el) {
-  if (a !== 'skin' && a !== 'sound-toggle' && S.menu) { S.menu = false; renderOverlay(); }
+  if (a !== 'skin' && a !== 'sound-toggle' && a !== 'push-toggle' && S.menu) { S.menu = false; renderOverlay(); }
   if (busy.has(a)) return;
   busy.add(a); if (el && el.tagName === 'BUTTON' && !['skin', 'set-skin', 'close', 'close-bg'].includes(a)) el.disabled = true;
   try {
     switch (a) {
       case 'skin': S.menu = !S.menu; renderOverlay(); break;
+      case 'push-toggle': {
+        if (S.pushOn) { await LdcPush.disable(); S.pushOn = false; toast('已关闭消息通知'); }
+        else {
+          const r = await LdcPush.enable();
+          if (r && r.ok) { S.pushOn = true; toast('已开启消息通知'); }
+          else toast({ home: '先添加到手机桌面，再从桌面打开', denied: '通知被关掉了，去系统设置里打开', unsupported: '这个浏览器不支持通知' }[r && r.error] || '暂时开不了通知');
+        }
+        renderOverlay(); overlay.querySelector('[data-act="push-toggle"]')?.focus();
+        break;
+      }
+      case 'push-invite': {
+        const r = await LdcPush.invite(S.code, myGame());
+        if (r && r.ok) toast(r.sent ? `已通知 ${r.sent} 人` : '没有可以通知的人');
+        else toast(r && r.error === 'too_soon' ? '刚通知过，等一分钟再试' : '暂时发不了通知');
+        break;
+      }
       case 'sound-toggle': {
         sound.toggle();
         renderOverlay();
@@ -1541,6 +1563,7 @@ window.addEventListener('hashchange', () => { if (readAdminHash() && S.view === 
     if (!identity.ok) { Account.requireLogin(); return; }
   }
   initMotion();
+  if (window.LdcPush) LdcPush.status().then(v => { S.pushOn = v; if (S.menu) renderOverlay(); });
   const r = Q.get('r');
   if (r && /^\d{6}$/.test(r)) enterRoom(r);
   else { S.view = 'home'; render(); }
