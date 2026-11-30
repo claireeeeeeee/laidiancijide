@@ -426,11 +426,7 @@ function kingHTML() {
 
 // ---------- 瞎掰王 ----------
 // ---------- 瞎掰王 ----------
-const BANKS = [['mix', '知识题'], ['story', '故事']];
-const QLANGS = [['zh', '中文题'], ['en', '英文题']];
-const bankKind = bk => (bk === 'story' || bk === 'en_story' ? 'story' : 'mix');
-const bankLang = bk => (bk === 'en' || bk === 'en_story' ? 'en' : 'zh');
-const bankOf = (kind, lang) => (lang === 'en' ? (kind === 'story' ? 'en_story' : 'en') : kind);
+const BANKS = [['mix', '知识题'], ['story', '故事'], ['en', '英文题'], ['en_story', '英文故事']];
 const BROUNDS = [[1, '单轮'], [3, '3 轮'], [5, '5 轮'], [8, '8 轮'], [0, '不限']];
 const autoWarns = n => (n <= 4 ? 0 : n <= 8 ? 1 : 2);
 const ROLE_NAME = { smart: '大聪明', honest: '老实人', bluffer: '捣蛋鬼' };
@@ -586,8 +582,7 @@ function bluffHTML() {
       <h1 class="h-title disp">设置</h1>
       ${bluffRules(S.bRules !== false, 'b-rules')}
       ${canEdit ? '' : `<p class="note">${editor ? `${esc(pname(editor))}正在设置，等 TA 开始游戏。` : '正在确认负责设置的玩家。'}</p>`}
-      <div class="timer-row wrap"><span>题库</span>${chips(BANKS, bankKind(b.bank), 'b-bank')}</div>
-      <div class="timer-row wrap"><span>题目语言</span>${chips(QLANGS, bankLang(b.bank), 'b-qlang')}</div>
+      <div class="timer-row wrap"><span>题库</span>${chips(BANKS, b.bank, 'b-bank')}</div>
       <div class="timer-row"><span>警告牌</span>${chips([[1, '开'], [0, '关']], b.warn_on !== false ? 1 : 0, 'b-warnon')}</div>
       <div class="timer-row wrap"><span>轮数</span>${chips(BROUNDS, [0, 1, 3, 5, 8].includes(b.rounds) ? b.rounds : 5, 'b-rounds')}</div>
       <p class="note" style="text-align:left">已入座 ${on} 人：警告牌 ${wN} 张，指认 1 次</p>
@@ -1488,8 +1483,7 @@ async function handle(a, ds = {}, el) {
       case 'u-reset': if (window.confirm('结束本局并回到设置？')) await act('u_reset'); break;
       case 'b-toggle-info':
       case 'flip-role': showPrivateRole(!S.roleOpen); break;
-      case 'b-bank': await act('b_setup', { bank: bankOf(ds.v, bankLang((st().bluff || {}).bank)) }); break;
-      case 'b-qlang': await act('b_setup', { bank: bankOf(bankKind((st().bluff || {}).bank), ds.v) }); break;
+      case 'b-bank': await act('b_setup', { bank: ds.v }); break;
       case 'b-warnon': await act('b_setup', { warn_on: ds.v === '1' }); break;
       case 'b-rounds': await act('b_setup', { rounds: +ds.v }); break;
       case 'b-rules': S.bRules = S.bRules === false; S.sig = ''; render(); break;

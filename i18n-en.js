@@ -104,7 +104,7 @@ window.LdcI18n && LdcI18n.add({
   '（被指错）': '(wrongly picked)', '（被找到）': '(found)', '找到了': 'Found!', '没找到': 'Missed', '不计分': 'No points',
   '改设置': 'Change settings', '大聪明': 'Smartypants', '老实人': 'Truth-teller', '捣蛋鬼': 'Bluffer',
   '最终排名': 'Final ranking', '再来一局': 'Play again', '讨论结束，开始指认': 'Done talking, start guessing',
-  '中文题': 'Chinese', '英文题': 'English', '题目语言': 'Language',
+  '中文题': 'Chinese', '英文题': 'English', '英文故事': 'English story', '题目语言': 'Language',
 
   // ---------- 谁是卧底 ----------
   '白板': 'Blank', '关闭': 'Close', '1 位': '1 player', '卧底': 'Spy', '平民': 'Civilian',
