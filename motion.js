@@ -546,9 +546,51 @@ function startWatch(root, sel, same) {
   });
   startPrev = now;
 }
+let people = {};
+function ghost(p) {
+  const w = document.createElement('div');
+  w.className = 'people';
+  Object.assign(w.style, { position: 'fixed', left: p.r.left + 'px', top: p.r.top + 'px', width: p.r.width + 'px', margin: 0, padding: 0, display: 'block' });
+  w.innerHTML = p.html;
+  fxLayer().appendChild(w);
+  gsap.timeline({ onComplete: () => w.remove() })
+    .to(w, { filter: 'grayscale(1)', opacity: .6, duration: .25 })
+    .to(w, { scale: .3, opacity: 0, y: 14, duration: .45, ease: 'back.in(2)' }, '+=.15');
+}
+function peopleWatch(root, sameLobby) {
+  const now = {};
+  $$(root, '.people .p[data-pid]').forEach(el => { now[el.dataset.pid] = { el, r: el.getBoundingClientRect() }; });
+  if (sameLobby && on()) {
+    for (const id in people) {
+      if (!now[id]) { ghost(people[id]); continue; }
+      const a = people[id].r, b = now[id].r, dx = a.left - b.left, dy = a.top - b.top;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) gsap.fromTo(now[id].el, { x: dx, y: dy }, { x: 0, y: 0, duration: .45, delay: .25, ease: 'power3.out', clearProps: 'transform' });
+    }
+  }
+  people = {};
+  for (const id in now) people[id] = { r: now[id].r, html: now[id].el.outerHTML };
+}
+
+// 积分有变化：积分榜按钮上冒出 +N，按钮闪一下
+function scoreBubble(btn, delta) {
+  if (!on() || !btn || !delta) return;
+  const r = btn.getBoundingClientRect(), b = document.createElement('div');
+  b.className = 'fx-bubble ' + (delta > 0 ? 'up' : 'down');
+  b.textContent = (delta > 0 ? '+' : '−') + Math.abs(delta);
+  Object.assign(b.style, { left: (r.right - 6) + 'px', top: (r.top - 4) + 'px' });
+  fxLayer().appendChild(b);
+  gsap.timeline({ onComplete: () => b.remove() })
+    .fromTo(b, { scale: 0, xPercent: -50, yPercent: -50, rotation: -25 }, { scale: 1, rotation: 0, duration: .45, ease: 'back.out(3)' })
+    .to(b, { y: -10, duration: .3, yoyo: true, repeat: 3, ease: 'sine.inOut' })
+    .to(b, { y: -34, opacity: 0, duration: .5, ease: 'power2.in' }, '+=.6');
+  gsap.fromTo(btn, { boxShadow: `0 0 0 0 ${cssColor(delta > 0 ? '--a2' : '--a1', .8)}` },
+    { boxShadow: `0 0 0 10px ${cssColor(delta > 0 ? '--a2' : '--a1', 0)}`, duration: .7, repeat: 2, ease: 'power2.out', clearProps: 'boxShadow' });
+}
+
 function run(S, root) {
   const c = snap(S), p = prev;
   prev = c;
+  if (root) peopleWatch(root, !!p && p.view === 'room' && c.view === 'room' && p.code === c.code && p.game === null && c.game === null);
   if (root) startWatch(root, 'button[data-act$="-start"]', p && p.view === c.view && p.code === c.code && p.game === c.game);
   const hasModal = !!$1(root, '.modal-bg'), modalNew = hasModal && !prevModal;
   prevModal = hasModal;
@@ -642,6 +684,6 @@ function modal(el) {
   gsap.from($$(el, '.modal'), { scale: .85, y: 20, duration: .4, ease: 'back.out(2)', clearProps: 'transform' });
 }
 
-window.LdcMotion = { skinSwap, init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
+window.LdcMotion = { skinSwap, scoreBubble, init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
   markGame, voteStamp, doorClose, doorOpen };
 })();

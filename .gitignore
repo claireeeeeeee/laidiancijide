@@ -32,5 +32,8 @@
 !drawing-motion.js
 !account-motion.js
 !push.js
+!i18n.js
+!i18n-en.js
+!i18n-content.js
 !sw.js
 !manifest.webmanifest

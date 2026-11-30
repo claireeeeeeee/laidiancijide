@@ -172,7 +172,8 @@ function bluffAssign(b) {
   return { ...b, ...bluffFresh(), phase: 'roles', roles, order: shuffle(others),
     warns_left: b.warn_on !== false ? (n <= 4 ? 0 : n <= 8 ? 1 : 2) : 0 };
 }
-const bankHas = (bk, q) => q.type === (bk === 'story' ? 'story' : 'knowledge');
+const bankHas = (bk, q) => q.type === (bk === 'story' || bk === 'en_story' ? 'story' : 'knowledge')
+  && (q.cat === 'English') === (bk === 'en' || bk === 'en_story');
 function bluffAvailable(st) {
   return (window.LDC_QUESTIONS || []).filter(q =>
     q.game === 'bluff' && bankHas(st.bluff?.bank, q) && !(st.used_q || []).includes(q.id));
@@ -985,10 +986,10 @@ const mock = {
       else if (['b_setup', 'b_start'].includes(action) && b.settings_order?.[0] !== me) err = 'bluff_settings_owner';
       else if (action === 'b_setup') {
         if ('bank' in a) {
-          if (['idiom', 'word', 'allusion', 'mix', 'story'].includes(a.bank)) {
-            if ((b.bank === 'story') !== (a.bank === 'story')) delete st.bluff_next_q;
+          if (['idiom', 'word', 'allusion', 'mix', 'story', 'en', 'en_story'].includes(a.bank)) {
+            if (b.bank !== a.bank) delete st.bluff_next_q;
             b.bank = a.bank;
-            b.mode = a.bank === 'story' ? 'story' : 'knowledge';
+            b.mode = a.bank === 'story' || a.bank === 'en_story' ? 'story' : 'knowledge';
           } else err = 'bad_action';
         }
         if ('warn_on' in a) b.warn_on = a.warn_on !== false;
@@ -1109,7 +1110,7 @@ function subscribe(code, onBump) {
 }
 function bump(code) { const ch = channels[code]; if (ch) try { ch.send(); } catch (e) {} }
 
-if (MOCK && !window.LDC_QUESTIONS) { const sc = document.createElement('script'); sc.src = 'questions.js?v=3'; document.head.appendChild(sc); }
+if (MOCK && !window.LDC_QUESTIONS) { const sc = document.createElement('script'); sc.src = 'questions.js?v=4'; document.head.appendChild(sc); }
 
 mock.__two = bluffTwo;   // 只给测试用
 window.LdcApi = { MOCK, GAMES_READY, ...(MOCK ? mock : real), subscribe, bump, _mock: mock };

@@ -427,6 +427,10 @@ function kingHTML() {
 // ---------- 瞎掰王 ----------
 // ---------- 瞎掰王 ----------
 const BANKS = [['mix', '知识题'], ['story', '故事']];
+const QLANGS = [['zh', '中文题'], ['en', '英文题']];
+const bankKind = bk => (bk === 'story' || bk === 'en_story' ? 'story' : 'mix');
+const bankLang = bk => (bk === 'en' || bk === 'en_story' ? 'en' : 'zh');
+const bankOf = (kind, lang) => (lang === 'en' ? (kind === 'story' ? 'en_story' : 'en') : kind);
 const BROUNDS = [[1, '单轮'], [3, '3 轮'], [5, '5 轮'], [8, '8 轮'], [0, '不限']];
 const autoWarns = n => (n <= 4 ? 0 : n <= 8 ? 1 : 2);
 const ROLE_NAME = { smart: '大聪明', honest: '老实人', bluffer: '捣蛋鬼' };
@@ -582,7 +586,8 @@ function bluffHTML() {
       <h1 class="h-title disp">设置</h1>
       ${bluffRules(S.bRules !== false, 'b-rules')}
       ${canEdit ? '' : `<p class="note">${editor ? `${esc(pname(editor))}正在设置，等 TA 开始游戏。` : '正在确认负责设置的玩家。'}</p>`}
-      <div class="timer-row wrap"><span>题库</span>${chips(BANKS, b.bank === 'story' ? 'story' : 'mix', 'b-bank')}</div>
+      <div class="timer-row wrap"><span>题库</span>${chips(BANKS, bankKind(b.bank), 'b-bank')}</div>
+      <div class="timer-row wrap"><span>题目语言</span>${chips(QLANGS, bankLang(b.bank), 'b-qlang')}</div>
       <div class="timer-row"><span>警告牌</span>${chips([[1, '开'], [0, '关']], b.warn_on !== false ? 1 : 0, 'b-warnon')}</div>
       <div class="timer-row wrap"><span>轮数</span>${chips(BROUNDS, [0, 1, 3, 5, 8].includes(b.rounds) ? b.rounds : 5, 'b-rounds')}</div>
       <p class="note" style="text-align:left">已入座 ${on} 人：警告牌 ${wN} 张，指认 1 次</p>
@@ -751,7 +756,7 @@ function undercoverHTML() {
   const seated = gameSeatCount('undercover');
   const hasEnough = seated >= 4;
   const whiteboardSetting = `<div class="timer-row"><span>白板</span>
-    <button class="chip ${u.whiteboard_on ? '' : 'on'}" data-act="u-whiteboard" data-v="0" aria-pressed="${!u.whiteboard_on}">关闭</button>
+    <button class="chip ${u.whiteboard_on ? '' : 'on'}" data-act="u-whiteboard" data-v="0" aria-pressed="${!u.whiteboard_on}">关</button>
     <button class="chip ${u.whiteboard_on ? 'on' : ''}" data-act="u-whiteboard" data-v="1" aria-pressed="${!!u.whiteboard_on}">1 位</button></div>`;
   if (u.phase === 'setup') return `
     <h1 class="h-title disp">谁是卧底</h1>
@@ -968,7 +973,7 @@ function sheetHTML() {
 function menuHTML() {
   if (!S.menu) return '';
   const cur = document.documentElement.dataset.skin;
-  return `<div class="menu" role="menu">${SKINS.map(([k, n]) => `<button role="menuitemradio" aria-checked="${k === cur}" data-act="set-skin" data-skin="${k}">
+  return `<div class="menu" role="menu">${window.LdcI18n ? `<button class="sound-toggle" role="menuitem" data-lang-switch data-i18n-skip>${LdcI18n.switchLabel()}</button>` : ''}${SKINS.map(([k, n]) => `<button role="menuitemradio" aria-checked="${k === cur}" data-act="set-skin" data-skin="${k}">
     <i style="background:${k === 'night' ? 'linear-gradient(135deg,#FF4FA3 50%,#3EE6E0 50%)' : k === 'oc' ? 'linear-gradient(135deg,#FF9A3C 50%,#104E8B 50%)' : 'linear-gradient(135deg,#FFCEE3 0 33%,#678EC9 33% 66%,#262277 66%)'}"></i>${n}</button>`).join('')}
     <button class="sound-toggle" role="menuitemcheckbox" aria-checked="${sound.enabled}" data-act="sound-toggle">音效 <span>${sound.enabled ? '开' : '关'}</span></button>
     ${window.LdcPush && LdcPush.visible() ? `<button class="sound-toggle" role="menuitemcheckbox" aria-checked="${!!S.pushOn}" data-act="push-toggle">消息通知 <span>${S.pushOn ? '开' : '关'}</span></button>` : ''}</div>`;
@@ -976,6 +981,22 @@ function menuHTML() {
 function renderOverlay() { overlay.innerHTML = sheetHTML() + menuHTML(); if (window.LdcMotion) LdcMotion.overlayRun(S, overlay); }
 
 // ---------- 渲染 ----------
+// 积分变化提醒：进大厅、或者从游戏回到大厅时查一次自己的总积分，和上次比
+let balSeen = null, balWhere, balCode = null, balBusy = false;
+function watchBalance() {
+  const here = S.view === 'room' && S.data ? myGame() : undefined;
+  if (S.code !== balCode) { balCode = S.code; balSeen = null; balWhere = undefined; }
+  const back = here === null && balWhere !== null;
+  balWhere = here;
+  if (!back || balBusy || !A.scores) return;
+  balBusy = true;
+  A.scores(S.code, S.token).then(r => {
+    const mine = r && r.ok !== false && (r.players || []).find(p => p.me);
+    if (!mine) return;
+    if (balSeen !== null && mine.balance !== balSeen && window.LdcMotion) LdcMotion.scoreBubble(app.querySelector('[data-act="scores"]'), mine.balance - balSeen);
+    balSeen = mine.balance;
+  }).catch(() => {}).finally(() => { balBusy = false; });
+}
 // 谁是卧底 / 狼人杀：线下点名发言，网页直接进投票
 let openTimer = null;
 function pendingOpen() {
@@ -1001,6 +1022,7 @@ function render() {
   app.innerHTML = S.view === 'home' ? homeHTML() : S.view === 'name' ? nameHTML() : S.view === 'room' ? roomHTML() : '';
   if (window.LdcMotion) LdcMotion.run(S, app);
   autoOpenVote();
+  watchBalance();
   if (S.view === 'home') { const i = $('#codeInput'); if (i) { i.value = keepCode; paintBoxes(); } }
   if (kingSelection && $('#kingText')) { $('#kingText').focus(); $('#kingText').setSelectionRange(...kingSelection); }
   S.flicked = true;
@@ -1466,7 +1488,8 @@ async function handle(a, ds = {}, el) {
       case 'u-reset': if (window.confirm('结束本局并回到设置？')) await act('u_reset'); break;
       case 'b-toggle-info':
       case 'flip-role': showPrivateRole(!S.roleOpen); break;
-      case 'b-bank': await act('b_setup', { bank: ds.v }); break;
+      case 'b-bank': await act('b_setup', { bank: bankOf(ds.v, bankLang((st().bluff || {}).bank)) }); break;
+      case 'b-qlang': await act('b_setup', { bank: bankOf(bankKind((st().bluff || {}).bank), ds.v) }); break;
       case 'b-warnon': await act('b_setup', { warn_on: ds.v === '1' }); break;
       case 'b-rounds': await act('b_setup', { rounds: +ds.v }); break;
       case 'b-rules': S.bRules = S.bRules === false; S.sig = ''; render(); break;
