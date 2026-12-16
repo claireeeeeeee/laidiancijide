@@ -6,7 +6,7 @@
 .account-app .qcard p{font-size:14px;font-weight:400}
 .account-app form{display:grid;gap:12px}
 .account-app label{display:grid;gap:5px;font-size:14px;font-weight:700;color:var(--muted)}
-.account-app input,.account-app select{min-width:0;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--well);color:var(--ink);font:inherit;font-size:16px}
+.account-app input,.account-app select,.account-app textarea{min-width:0;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--well);color:var(--ink);font:inherit;font-size:16px}
 .account-actions,.account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .account-name{display:flex;align-items:center;gap:12px;overflow-wrap:anywhere}
 .account-avatar{display:grid;place-items:center;width:46px;aspect-ratio:1;border-radius:50%;background:var(--a2);color:var(--on-a2);font-size:22px;font-weight:800;flex:none}
@@ -24,3 +24,6 @@
 .account-app .list{min-width:0}
 .account-app .row{gap:8px}
 .account-app .row .who{overflow-wrap:anywhere}
+
+.account-app textarea{resize:vertical;min-height:80px}
+.account-submissions article{overflow-wrap:anywhere}

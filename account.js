@@ -14,11 +14,22 @@ const errors={network:'网络暂时无法连接，请重试。',server:'服务�
   bad_name:'昵称需要 1 到 12 个字。',name_taken:'这个昵称已经有人使用。',
   name_conflict:'有相近的旧昵称，请输入原来的大小写，或请管理员帮你查找。',
   forbidden:'管理员密钥不正确。',not_found:'没有找到这个账号。',account_required:'请先登录。',bad_action:'请检查填写内容。'};
+const questionTypes=[['truth','真心话'],['dare','大冒险'],['quiz','智力问答']];
+const questionCategories={
+  truth:['感情隐私','个人糗事','友情关系','秘密心事','大胆提问'],
+  dare:['搞怪表演','社交挑战','互动任务','动作挑战','随机整活'],
+  quiz:['明星娱乐','影视动漫','生活常识','脑筋急转弯','逻辑推理','朋友默契']
+};
+Object.assign(errors,{
+  bad_question:'请确认题目和分类。题目最多 240 字。',bad_answer:'这类问答需要填写参考答案，最多 160 字。',
+  duplicate_question:'题库已经有这道题了。',duplicate_submission:'这道题你已经投过了。',submission_closed:'这条投稿已经处理，请刷新列表。'
+});
 const skin=localStorage.getItem('ldc_skin');
 if (['night','oc','sakura','mist','frost','ink'].includes(skin)) document.documentElement.dataset.skin=skin;
 if (adminMode) document.title='账号管理 · 来点刺激的';
 back.href=safeReturn;
 let timer,busy=false,view='entry',profile=null,ledger=null,filters={},items=[],selected=null,adminKey='',results=null,query='';
+let submissions=[], reviewQueue=null;
 
 const title=t=>`<h1 class="h-title disp">${t}</h1>`;
 const button=(action,label,kind='b3')=>`<button class="btn ${kind}" type="button" data-account="${action}">${label}</button>`;
@@ -57,6 +68,7 @@ function profileHTML() {
     ${u.last_game?`<p>最近一次 ${esc(date(u.last_game))}</p>`:''}
     ${profile.recent_games.length?profile.recent_games.map(a=>`<p>${esc(name(a.game))}${a.result?' · '+esc(a.result):''}${a.delta?' · '+sign(a.delta)+' 分':''}
       ${a.finished_at?'<br><small>'+esc(date(a.finished_at))+'</small>':''}</p>`).join(''):'<p class="note">还没有可查看的对局记录。</p>'}</div>
+    ${button('submissions','投稿题目')}
     <div class="account-actions">${button('rename','修改昵称')}${button('switch','切换玩家')}</div>`;
 }
 function ledgerHTML() {
@@ -69,6 +81,42 @@ function ledgerHTML() {
     ${submit('应用筛选')}</form>
     <p class="note">共 ${ledger?.count||0} 条 · 筛选范围变动合计 ${sign(ledger?.total||0)} 分</p>
     ${entries(items)}${ledger?.more?button('more','加载更多'):''}${button('profile','返回资料')}`;
+}
+function categoryOptions(type) {
+  return selectOpts(questionCategories[type].map(cat=>[cat,cat]));
+}
+function questionCard(item,detail) {
+  const type=questionTypes.find(([key])=>key===item.qtype)?.[1] || '';
+  return `<article class="qcard">
+    <p class="note">${esc(type)} · ${esc(item.category)}</p>
+    <p>${esc(item.content)}</p>${detail}</article>`;
+}
+function submissionHTML() {
+  const status={pending:'待审核',approved:'已通过',rejected:'未通过'};
+  return title('投稿题目')+`<form id="submit-question" class="qcard">
+    <div class="account-grid">
+      <label>类型<select name="qtype">${selectOpts(questionTypes,'truth')}</select></label>
+      <label>分类<select name="category">${categoryOptions('truth')}</select></label>
+    </div>
+    <label>题目<textarea name="content" required maxlength="240"></textarea></label>
+    <label data-submission-answer hidden>参考答案<input name="answer" maxlength="160" disabled></label>
+    ${submit('提交审核')}</form>
+    ${submissions.length?`<section class="account-submissions stack"><h2>我的投稿</h2>
+      ${submissions.map(item=>questionCard(item,`<p class="note">${status[item.status]||''}</p>`)).join('')}</section>`:''}
+    ${button('profile','返回个人中心')}`;
+}
+function reviewHTML() {
+  return title('审核投稿')+`
+    <section class="account-submissions stack">
+      ${reviewQueue.length?reviewQueue.map(item=>questionCard(item,
+        `<p class="note">投稿人 ${esc(item.nickname)}</p>
+        ${item.answer?`<p>参考答案 ${esc(item.answer)}</p>`:''}
+        <div class="account-actions">
+          <button class="btn b1" type="button" data-account="approve-submission" data-id="${esc(item.id)}">通过入库</button>
+          <button class="btn b3" type="button" data-account="reject-submission" data-id="${esc(item.id)}">不收录</button>
+        </div>`)).join(''):'<p class="note">没有待审核的投稿。</p>'}
+    </section>
+    ${button('review-queue','刷新列表')}${button('review-back','返回账号管理')}`;
 }
 function loginHTML() {
   return title('来点刺激的')+`<form id="enter" class="qcard">
@@ -109,6 +157,7 @@ function drawTopicsHTML() {
 function adminHTML() {
   if (!adminKey) return title('账号管理')+`<form id="admin-login" class="qcard"><label>管理员密钥<input name="key" type="password" required></label>${submit('进入后台')}</form>`;
   if (drawTopics !== null) return drawTopicsHTML();
+  if (reviewQueue !== null) return reviewHTML();
   if (selected) {
     const u=selected.user;
     return title('玩家资料')+identity(u)+`<p class="note">用户 ID ${esc(u.id)}</p>
@@ -124,6 +173,7 @@ function adminHTML() {
     `<form id="search" class="qcard"><label>昵称或曾用昵称<input name="query" value="${esc(query)}"></label>${submit('查询玩家')}</form>
     ${results?'<div class="list">'+(results.length?results.map(u=>`<button class="row" data-account="admin-user" data-user="${u.id}">
     <span class="who">${esc(u.nickname)}</span><span>${u.balance} 分 · ${u.games} 局</span></button>`).join(''):'<p class="note">没有匹配的用户。</p>')+'</div>':''}
+    ${button('review-queue','审核投稿')}
     ${button('topic-list','绘画题库')}
     ${button('admin-exit','退出后台')}`;
 }
@@ -143,6 +193,7 @@ function render2() {
   if (adminMode) { page.innerHTML=adminHTML(); return; }
   if (view==='entry') page.innerHTML=loginHTML();
   else if (view==='ledger') page.innerHTML=ledgerHTML();
+  else if (view==='submissions') page.innerHTML=submissionHTML();
   else if (view==='rename') page.innerHTML=title('修改昵称')+`<form id="rename" class="qcard"><label>新昵称<input name="nickname" maxlength="12" required value="${esc(A.state.user.nickname)}"></label>${submit('保存昵称')}</form>${button('profile','取消')}`;
   else page.innerHTML=profileHTML();
 }
@@ -183,6 +234,21 @@ async function adminRequest(action,args,callback) {
   if (!out.ok) { if (out.error==='forbidden') { adminKey=''; render(); } return notify(out.error); }
   callback(out); render();
 }
+async function readSubmissions() {
+  const out=await A.question('list');
+  if (!out.ok) return fail(out);
+  submissions=out.items; view='submissions'; render();
+}
+async function readReview(action='list',id=null) {
+  const out=await A.review(adminKey,action,id);
+  if (!out.ok) {
+    if (out.error==='forbidden') { adminKey=''; reviewQueue=null; render(); }
+    return notify(out.error);
+  }
+  reviewQueue=out.items; render();
+  if (action==='approve') notify('已加入题库。');
+  if (action==='reject') notify('已标记为不收录。');
+}
 async function run(callback) {
   if (busy) return;
   busy=true;
@@ -191,6 +257,14 @@ async function run(callback) {
 if (window.LdcAccountMotion) LdcAccountMotion.smoothDetails(page);
 page.addEventListener('change',event=>{
   if (event.target.name==='period') document.querySelector('#ledger-dates').hidden=event.target.value!=='custom';
+  const form=event.target.form;
+  if (form?.id!=='submit-question') return;
+  const {qtype,category,answer}=form.elements;
+  if (event.target===qtype) category.innerHTML=categoryOptions(qtype.value);
+  const needsAnswer=qtype.value==='quiz' && category.value!=='朋友默契';
+  form.querySelector('[data-submission-answer]').hidden=!needsAnswer;
+  answer.disabled=!needsAnswer;
+  answer.required=needsAnswer;
 });
 page.addEventListener('submit',event=>{
   event.preventDefault();
@@ -210,6 +284,11 @@ page.addEventListener('submit',event=>{
         renamedFrom=old; await readProfile(); break;
       }
       case 'ledger-filter': filters=values; await readLedger(); break;
+      case 'submit-question': {
+        const out=await A.question('add',values);
+        if (!out.ok) return fail(out);
+        submissions=out.items; render(); notify('已提交，等待审核。'); break;
+      }
       case 'draw-topic': await topicRequest('save',values,values.topic_id?Number(values.topic_id):null); break;
       case 'admin-login':
         adminKey=values.key; await adminRequest('search',{query},out=>{ results=out.users; }); break;
@@ -230,13 +309,18 @@ page.addEventListener('click',event=>{
     switch (el.dataset.account) {
       case 'rename': view=el.dataset.account; render(); break;
       case 'ledger': filters={}; await readLedger(); break;
+      case 'submissions': await readSubmissions(); break;
+      case 'review-queue': await readReview(); break;
+      case 'approve-submission': await readReview('approve',el.dataset.id); break;
+      case 'reject-submission': await readReview('reject',el.dataset.id); break;
+      case 'review-back': reviewQueue=null; render(); break;
       case 'more': await readLedger(true); break;
       case 'profile': await readProfile(); break;
       case 'switch': {
         if (inRoom && !window.confirm('你正在参与游戏，切换玩家可能导致退出当前房间。确认切换？')) return;
         const out=await A.account('logout');
         if (!out.ok && out.error!=='account_required') return fail(out);
-        profile=null; items=[]; ledger=null; view='entry'; render(); break;
+        profile=null; items=[]; ledger=null; submissions=[]; view='entry'; render(); break;
       }
       case 'admin-user': await adminRequest('profile',{user:el.dataset.user},out=>{ selected=out; }); break;
       case 'admin-more':

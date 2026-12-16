@@ -1144,7 +1144,7 @@ function subscribe(code, onBump, onMsg) {
 function bump(code) { const ch = channels[code]; if (ch) try { ch.send(); } catch (e) {} }
 function say(code, ev, data) { const ch = channels[code]; if (ch && ch.msg) try { ch.msg(ev, data); } catch (e) {} }
 
-if (MOCK && !window.LDC_QUESTIONS) { const sc = document.createElement('script'); sc.src = 'questions.js?v=4'; document.head.appendChild(sc); }
+if (MOCK && !window.LDC_QUESTIONS) { const sc = document.createElement('script'); sc.src = 'questions.js?v=5'; document.head.appendChild(sc); }
 
 mock.__two = bluffTwo;   // 只给测试用
 window.LdcApi = { MOCK, GAMES_READY, ...(MOCK ? mock : real), subscribe, bump, say, _mock: mock };

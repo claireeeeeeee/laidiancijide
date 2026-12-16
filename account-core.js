@@ -50,8 +50,16 @@ function scoped(kind,code,action,args={}) {
   });
 }
 const admin=(key,action,args={})=>rpc('ldc_account_admin',{p_key:key,p_action:action,p_args:args});
+async function question(action,args={}) {
+  const requestedToken=read();
+  const out=await rpc('ldc_question_submit',{p_token:requestedToken,p_action:action,p_args:args});
+  if (requestedToken!==read()) return {ok:false,error:'account_changed'};
+  if (out.error==='account_required') { save(null); state.user=null; }
+  return out;
+}
+const review=(key,action,id=null)=>rpc('ldc_question_review',{p_key:key,p_action:action,p_id:id});
 window.addEventListener('storage',event=>{
   if (event.key===key && state.user && !document.querySelector('#account-page')) location.reload();
 });
-window.LdcAccount={state,account,load,requireLogin,pageURL,scoped,admin};
+window.LdcAccount={state,account,load,requireLogin,pageURL,scoped,admin,question,review};
 })();
