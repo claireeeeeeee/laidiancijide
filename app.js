@@ -111,7 +111,7 @@ function drawingLink(code) {
     link.searchParams.set('from', code);
     link.searchParams.set('lobby', '1');
   }
-  if (A.MOCK) link.searchParams.set('mock', '1');
+  if (A.MOCK) { link.searchParams.set('mock', '1'); if (Q.get('p')) link.searchParams.set('p', Q.get('p')); }
   return esc(link.href);
 }
 function roomLink(code) {

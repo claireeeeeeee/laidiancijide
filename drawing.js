@@ -34,7 +34,8 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 const makeToken = () => [...crypto.getRandomValues(new Uint8Array(32))].map(v => v.toString(16).padStart(2,'0')).join('');
 const session = makeToken();
 const codeValid = value => /^[0-9]{6}$/.test(value || '');
-const tokenKey = code => 'ldc_draw_token_' + code;
+const PS = mock && url.searchParams.get('p') ? '_p' + url.searchParams.get('p') : '';   // 测试页：每台手机各自的身份
+const tokenKey = code => 'ldc_draw_token_' + code + PS;
 const known = () => data ? { known_game:data.game, known_turn:data.turn } : {};
 let code = codeValid(url.searchParams.get('r')) ? url.searchParams.get('r') : '';
 let token = code ? storage.get(tokenKey(code)) : null;
@@ -74,22 +75,19 @@ const current = () => data?.phase==='draw' ? data.players[data.turn % data.playe
 const ownsTurn = () => Boolean(current() && current().id===data.me && data.drawing_session && !document.hidden);
 const palette = index => COLORS[index % COLORS.length];
 const dot = index => `<span aria-hidden="true" class="draw-color" style="--player-color:${palette(index)}"></span>`;
-const header = (title,note='') => `<div class="draw-kicker">${code?`房间 ${esc(code)}`:'多人绘画推理'}${note?` · ${note}`:''}</div><h1 class="h-title disp draw-title">${title}</h1>`;
+// 上面的小字只放游戏名和人数，不放房间号
+const header = (title,note='') => { const k = title===NAME ? note : NAME + (note ? ` · ${note}` : ''); return `${k?`<div class="draw-kicker">${k}</div>`:''}<h1 class="h-title disp draw-title">${title}</h1>`; };
 const options = (list,value) => list.map(([key,label]) => `<option value="${esc(key)}" ${String(key)===String(value)?'selected':''}>${esc(label)}</option>`).join('');
 const select = (name,label,list,value) => `<label>${label}<select name="${name}">${options(list,value)}</select></label>`;
 function showDialog(html) {
   modal.innerHTML = html;
   if (!modal.open) { modal.showModal(); if (window.LdcDrawMotion) LdcDrawMotion.dialog(modal); }
 }
+// 只能从房间大厅进来（身份和房间号都跟着大厅走），这里不再让人填昵称和房间号
 function renderLanding() {
-  const suggested = storage.get('ldc_name') || '';
   page.innerHTML = header(NAME) + '<p class="tip">大家轮流画一笔，只有一人不知道题目。你能从笔画里找出那位空白画家吗？</p>' +
-    `<form class="draw-form" id="draw-join">
-      ${mock?`<label>昵称<input maxlength="12" required name="name" value="${esc(suggested)}" autocomplete="nickname"></label>`:''}
-      <label>房间码<input inputmode="numeric" pattern="[0-9]{6}" required maxlength="6" name="code" value="${esc(code)}"></label>
-      <button class="btn b1">加入房间</button>
-      ${btn('create','建立房间')}
-    </form>` + window.LdcInstallGuide.slot() + (storage.get('ldc_admin') ? btn('topic-admin','管理绘画题库') : '');
+    `<div class="draw-form"><a class="btn b1" href="${esc($('#draw-back').href)}">回大厅</a></div>` +
+    (storage.get('ldc_admin') ? btn('topic-admin','管理绘画题库') : '');
   $('#draw-share').hidden = true;
   if (window.LdcDrawMotion) LdcDrawMotion.after(page, null);
 }
@@ -301,6 +299,7 @@ async function command(action,args={}) {
     if (room!==code || key!==token) return;
     if (action==='leave' && out.ok) {
       cancelStroke(); data=null; clearTimeout(timer); code=''; token=null; lastResponse=0; history=null;
+      location.href=$('#draw-back').href; return;
       url.searchParams.delete('r'); url.searchParams.delete('lobby');
       window.history.replaceState(null,'',url);
       if (!mock) $('#draw-profile').href=Account.pageURL();
@@ -660,9 +659,12 @@ async function boot() {
     profile.href=Account.pageURL();
     profile.hidden=false;
   }
+  // 回大厅：带上房间号，测试页还要带上 mock 和是哪台手机
+  const from=url.searchParams.get('from'), back=new URL('index.html',location.href);
+  if (codeValid(from)) back.searchParams.set('r',from);
+  if (mock) { back.searchParams.set('mock','1'); if (url.searchParams.get('p')) back.searchParams.set('p',url.searchParams.get('p')); }
+  $('#draw-back').href=back.href;
   render();
-  const from=url.searchParams.get('from');
-  if (codeValid(from)) $('#draw-back').href='index.html?r='+from;
   if (code && (!mock || token)) {
     const out=await api('join');
     if (out.ok) {
@@ -672,7 +674,7 @@ async function boot() {
     if (!(url.searchParams.has('lobby') && out.error==='not_found') && out.error!=='not_member' && out.error!=='bad_name') notify(out.error);
   }
   if (code && url.searchParams.has('lobby')) {
-    const lobbyToken=storage.get('ldc_tok_'+code);
+    const lobbyToken=storage.get('ldc_tok_'+code+PS);
     if (!mock || lobbyToken) {
       const out=await api('lobby',{lobby_token:lobbyToken});
       if (out.ok) await join(code,out.nickname);
