@@ -796,7 +796,7 @@ function bluffHTML() {
     const done = b.rounds > 0 && b.round >= b.rounds;
     return `
       <div class="h-cap">${roundText(b)}</div>
-      <h1 class="h-title disp ${b.void ? '' : b.correct ? 'hl1' : 'hl2'}">${title}</h1>
+      <h1 class="h-title disp ${b.void ? '' : b.correct ? 'hl1' : 'hl2'}"${!b.void && ((b.delta || {})[my] || 0) > 0 ? ' data-win' : ''}>${title}</h1>
       <p class="note" style="text-align:left;margin:-8px 0 12px">${sub}</p>
       ${q.text ? `<div class="answer"><b>${esc(qMain(q.text))}</b>${q.answer ? esc(q.answer) : '老实人讲的是真事'}${q.explain ? `<small>${esc(q.explain)}</small>` : ''}</div>` : ''}
       <div class="list reveal" style="margin-top:12px">${rows}</div>

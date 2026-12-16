@@ -162,7 +162,7 @@ function confetti(delay = 0, count = 0) {
   }
 }
 
-// 赢了的人（谁是卧底、狼人杀、瞎掰王第一名）：结算页停着的时候彩带一直往下飘；离开结算页、或者输了就没有
+// 赢了的人（谁是卧底、狼人杀、瞎掰王每轮加分的人和最终第一名）：结算页停着的时候彩带一直往下飘；离开结算页、或者输了就没有
 let rainTimer = null;
 function rain(root) {
   if (rainTimer || !on() || !$1(root, '[data-win]')) return;
@@ -764,7 +764,7 @@ function special(p, c, root) {
       gsap.from($$(card, '.qhint'), { scale: 0, duration: .35, delay: .6, stagger: .08, ease: 'back.out(2.5)', clearProps: 'transform' });
       return true;
     }
-    if (c.bPhase === 'reveal') { bluffReveal(root, c.bVoid, p.bScores); return true; }
+    if (c.bPhase === 'reveal') { bluffReveal(root, c.bVoid, p.bScores); if ($1(root, '[data-win]')) confetti(.6); return true; }
     if (c.bPhase === 'final') { finalRank(root); if ($1(root, '[data-win]')) confetti(.6); return true; }
   }
   if (c.game === 'undercover' && sameGame) {
