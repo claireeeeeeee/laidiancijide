@@ -10,6 +10,8 @@ const on = () => !!gsap && !reduce.matches;
 const $$ = (root, s) => (root ? [...root.querySelectorAll(s)] : []);
 const $1 = (root, s) => (root ? root.querySelector(s) : null);
 const CLEAR = 'opacity,transform';
+// 模拟模式（?mock=1&p=B）下一个标签页里可能并排放好几个玩家（多人测试页），它们共用同一份 sessionStorage，按玩家分开存
+const SS = (() => { const q = new URLSearchParams(location.search); return q.has('mock') && q.get('p') ? '_p' + q.get('p') : ''; })();
 let helpers = { pname: id => id };
 let prev = null, prevOverlay = { sheet: null, menu: false }, lastLen = 0, prevModal = false;
 
@@ -91,25 +93,6 @@ function lobbyIn(root, opts = {}) {
     .from($$(root, '.people .p'), { scale: 0, duration: .45, ease: 'back.out(2.2)', stagger: { each: .06, amount: .5 } }, '-=.2')
     .from($$(root, '.games > *'), { opacity: 0, y: 26, duration: .45, stagger: .05 }, '-=.3')
     .from($$(root, '.foot, .install-guide-tip, .install-guide-short'), { opacity: 0, duration: .3 }, '-=.2');
-  return tl;
-}
-
-// ---------- 开局倒数 3 2 1 ----------
-const COUNT = 2.4;
-function countdown() {
-  const el = document.createElement('div');
-  el.className = 'fx-count';
-  el.innerHTML = ['3', '2', '1', '开始！'].map(t => `<b>${t}</b>`).join('');
-  fxLayer().appendChild(el);
-  const nums = $$(el, 'b');
-  const tl = gsap.timeline({ onComplete: () => { if (el.parentNode) el.parentNode.removeChild(el); } });
-  tl.fromTo(el, { opacity: 0 }, { opacity: 1, duration: .15 });
-  nums.forEach((n, i) => {
-    const last = i === nums.length - 1;
-    tl.fromTo(n, { scale: 2.4, opacity: 0 }, { scale: 1, opacity: 1, duration: .28, ease: 'back.out(2.4)' }, i ? '>' : '<')
-      .to(n, { scale: last ? 1.5 : .6, opacity: 0, duration: last ? .35 : .22, ease: 'power2.in' }, last ? '+=.25' : '+=.25');
-  });
-  tl.to(el, { opacity: 0, duration: .2 }, '-=.2');
   return tl;
 }
 
@@ -270,51 +253,197 @@ function doorOpen() {
     .to($1(el, '.fx-door-r'), { xPercent: 100, duration: .55, ease: 'power3.inOut' }, '<');
 }
 
-// ---------- 进入房间：门合着 → 房间号一位位落下 → 门向两边打开，房间号飞到大厅顶上 ----------
+// ---------- 进入房间 ----------
 // 只在「刚进这个房间」时播：app.js 进房前会记 ldc_enter_fx；同一个标签页里刷新不重播
+// 从首页输入房间号进来：输入的数字飞上去变成房间号，再从房间号开一个光圈露出大厅（morphIn）
+// 其他方式进来（分享链接、填完名字）：房间号在中间出现，光圈扩开（roomDoor）
 function shouldDoor(code) {
   try {
-    const flag = sessionStorage.getItem('ldc_enter_fx'), seen = sessionStorage.getItem('ldc_seen_room');
-    sessionStorage.removeItem('ldc_enter_fx');
-    sessionStorage.setItem('ldc_seen_room', code);
+    const flag = sessionStorage.getItem('ldc_enter_fx' + SS), seen = sessionStorage.getItem('ldc_seen_room' + SS);
+    sessionStorage.removeItem('ldc_enter_fx' + SS);
+    sessionStorage.setItem('ldc_seen_room' + SS, code);
     return flag === code || seen !== code;
   } catch (e) { return false; }
 }
-function roomDoor(root, code, inLobby) {
-  const el = document.createElement('div');
-  el.className = 'fx-door';
-  el.innerHTML = '<i class="fx-door-l"></i><i class="fx-door-r"></i><div class="fx-door-no"><small>房间</small><b>'
-    + [...String(code)].map(ch => `<span>${ch.replace(/[<>&"]/g, '')}</span>`).join('') + '</b></div>';
-  fxLayer().appendChild(el);
-  const no = $1(el, '.fx-door-no'), digits = $$(el, '.fx-door-no b span'), label = $1(el, '.fx-door-no small');
-  const target = inLobby ? $1(root, '.room-no') : null;
-  const rest = inLobby ? lobbyIn(root, { paused: true, skipNo: !!target }) : null;
-  if (target) gsap.set(target, { opacity: 0 });
+// 进房前（app.js 的 cleanEnter 会整页刷新）记下刚才输入的每一位数字在屏幕上的位置
+function captureFrom(code) {
+  try {
+    const boxes = $$(document, '#boxes b');
+    if (!boxes.length || boxes.map(x => x.textContent).join('') !== String(code)) return;   // 只有首页输入格子进房才用
+    // 按点「加入」那一刻屏幕上看到的位置记（正在跳一下也照记），刷新后原样画回来就不会跳
+    const cs0 = getComputedStyle(boxes[0]);
+    sessionStorage.setItem('ldc_enter_from' + SS, JSON.stringify({
+      code: String(code), t: Date.now(),
+      text: { fontFamily: cs0.fontFamily, fontSize: cs0.fontSize, fontWeight: cs0.fontWeight, color: cs0.color, textShadow: cs0.textShadow },
+      boxes: boxes.map(x => {
+        const cs = getComputedStyle(x);
+        const r = x.getBoundingClientRect();
+        return { x: r.left, y: r.top, w: r.width, h: r.height,
+          bg: cs.backgroundColor, bd: cs.borderTopColor, bw: cs.borderTopWidth, br: cs.borderTopLeftRadius, sh: cs.boxShadow };
+      })
+    }));
+  } catch (e) {}
+}
+let fromLayer = null, fromData = null;
+// 刷新后马上把输入的格子和数字原样画回来（同样的字体、颜色、边框、位置），看起来就像页面没换过
+function drawFrom() {
+  const pre = window.__ldcFrom;
+  if (pre) {
+    window.__ldcFrom = null;
+    if (!on()) { pre.layer.remove(); return; }
+    fromData = pre.f; fromLayer = pre.layer;
+    setTimeout(() => { if (fromLayer && !fromLayer.dataset.used) { fromLayer.remove(); fromLayer = null; } }, 6000);
+    return;
+  }
+  try {
+    const raw = sessionStorage.getItem('ldc_enter_from' + SS);
+    sessionStorage.removeItem('ldc_enter_from' + SS);
+    const f = raw && JSON.parse(raw);
+    if (!f || !f.boxes || Date.now() - f.t > 15000 || !on()) return;
+    if (new URLSearchParams(location.search).get('r') !== f.code) return;
+    const t = f.text;
+    f.fs = parseFloat(t.fontSize);
+    f.rects = f.boxes;
+    fromData = f;
+    fromLayer = document.createElement('div');
+    fromLayer.className = 'fx-morph';
+    const pos = r => `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;`;
+    fromLayer.innerHTML = f.boxes.map((r, i) =>
+      `<i class="fx-box" style="${pos(r)}background:${r.bg};border:${r.bw} solid ${r.bd};border-radius:${r.br};box-shadow:${r.sh}"></i>`
+      + `<em class="fx-src" style="${pos(r)}font-family:${t.fontFamily.replace(/"/g, "'")};font-size:${t.fontSize};font-weight:${t.fontWeight};color:${t.color};text-shadow:${t.textShadow}">${f.code[i]}</em>`).join('');
+    fxLayer().appendChild(fromLayer);
+    setTimeout(() => { if (fromLayer && !fromLayer.dataset.used) { fromLayer.remove(); fromLayer = null; } }, 6000);
+  } catch (e) {}
+}
+// 输入的数字一位一位飞起来，变成大厅顶上的房间号
+function morphIn(root, code) {
+  const layer = fromLayer, f = fromData, target = $1(root, '.room-no');
+  fromLayer = fromData = null;
+  if (!layer || !f || f.code !== String(code) || !target) { if (layer) layer.remove(); return false; }
+  layer.dataset.used = '1';
+  target.classList.remove('flick');
+  target.innerHTML = [...String(code)].map(ch => '<span class="fx-dg">' + ch.replace(/[<>&"]/g, '') + '</span>').join('');
+  const spans = $$(target, '.fx-dg'), tfs = parseFloat(getComputedStyle(target).fontSize);
+  const rest = lobbyIn(root, { paused: true, skipNo: true });
+  gsap.set(target, { opacity: 0 });
+  const boxes = $$(layer, '.fx-box'), srcs = $$(layer, '.fx-src');
+  let iris = null;
   const done = () => {
-    if (el.parentNode) el.parentNode.removeChild(el);
-    if (target) gsap.set(target, { clearProps: 'opacity' });
-    if (rest && rest.progress() < 1 && !rest.isActive()) rest.play();
+    layer.remove();
+    if (iris) iris.remove();
+    root.style.clipPath = '';
+    gsap.set(target, { clearProps: 'opacity' });
+    if (target.isConnected) target.textContent = code;
+    if (rest.progress() < 1 && !rest.isActive()) rest.play();
   };
   const tl = gsap.timeline({ onComplete: done });
-  tl.from(label, { opacity: 0, y: 8, duration: .25, ease: 'power2.out' })
-    .from(digits, { y: -60, opacity: 0, scale: 1.6, duration: .4, stagger: .06, ease: 'back.out(2.4)' }, '-=.1')
-    .to(digits, { keyframes: { opacity: [1, .35, 1, .6, 1] }, duration: .3, ease: 'none' }, '+=.05')
-    .addLabel('open', '+=.1')
-    .to($1(el, '.fx-door-l'), { xPercent: -100, duration: .6, ease: 'power3.inOut' }, 'open')
-    .to($1(el, '.fx-door-r'), { xPercent: 100, duration: .6, ease: 'power3.inOut' }, 'open')
-    .to(label, { opacity: 0, duration: .2 }, 'open');
-  if (target) {
-    // 飞到大厅里房间号的位置和大小
-    const a = $1(no, 'b').getBoundingClientRect(), b = target.getBoundingClientRect();
-    tl.to(no, { x: (b.left + b.width / 2) - (a.left + a.width / 2), y: (b.top + b.height / 2) - (a.top + a.height / 2),
-      scale: b.height / a.height, duration: .6, ease: 'power3.inOut' }, 'open');
-  } else {
-    tl.to(no, { scale: .6, opacity: 0, duration: .45, ease: 'power2.in' }, 'open');
+  // 先让格子边框收起来，只剩数字
+  if (boxes.length && !boxes[0].classList.contains('fold')) tl.to(boxes, { opacity: 0, scale: .7, duration: .3, stagger: .04, ease: 'power2.in' }, .05);
+  spans.forEach((sp, i) => {
+    const src = srcs[i], r = f.rects[i]; if (!src || !r) return;
+    const tr = sp.getBoundingClientRect();
+    const fly = document.createElement('b');
+    fly.className = 'fx-fly disp hl2';
+    fly.textContent = String(code)[i];
+    fly.style.cssText = `left:${tr.left}px;top:${tr.top}px;font-size:${tfs}px`;
+    layer.appendChild(fly);
+    const dx = (r.x + r.w / 2) - (tr.left + tr.width / 2), dy = (r.y + r.h / 2) - (tr.top + tr.height / 2);
+    const k = f.fs / tfs, at = .04 + i * .06, dur = .75;
+    gsap.set(fly, { x: dx, y: dy, scale: k, opacity: 0 });
+    // 飞的路上：原来的小数字淡出、霓虹大数字淡入，略微往上拱一点
+    tl.to(fly, { x: 0, scale: 1, duration: dur, ease: 'power3.inOut' }, at)
+      .to(fly, { keyframes: { y: [dy, dy * .45 - 30, 0], easeEach: 'sine.inOut' }, duration: dur, ease: 'power2.inOut' }, at)
+      .to(fly, { opacity: 1, duration: .25, ease: 'none' }, at)
+      .to(src, { x: -dx, scale: 1 / k, duration: dur, ease: 'power3.inOut' }, at)
+      .to(src, { keyframes: { y: [0, -dy * .55 - 30, -dy], easeEach: 'sine.inOut' }, duration: dur, ease: 'power2.inOut' }, at)
+      .to(src, { opacity: 0, duration: .25, ease: 'none' }, at);
+  });
+  {
+    const tr = target.getBoundingClientRect();
+    const cx = tr.left + tr.width / 2, cy = tr.top + tr.height / 2;
+    const max = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) + 40;
+    const r1 = tr.width / 2 + 26;
+    // 大厅先整个藏起来（裁成半径 0 的圆），外面露出的就是原本的页面底色
+    const ox = cx - root.getBoundingClientRect().left, oy = cy - root.getBoundingClientRect().top;
+    const o = { r: 0 };
+    const clip = () => { root.style.clipPath = 'circle(' + o.r.toFixed(1) + 'px at ' + ox + 'px ' + oy + 'px)'; };
+    clip();
+    iris = document.createElement('div');
+    iris.className = 'fx-ring';
+    iris.style.cssText = 'left:' + (cx - r1) + 'px;top:' + (cy - r1) + 'px;width:' + (2 * r1) + 'px;height:' + (2 * r1) + 'px';
+    layer.parentNode.insertBefore(iris, layer);   // 在飞的数字下面
+    gsap.set(iris, { scale: 0, opacity: 0 });
+    // 最后一位快落定时，光圈从房间号中间撑开、把号码圈住，停一下再往外扩，大厅跟着出来
+    tl.addLabel('ring', '-=.15')
+      .to(iris, { scale: 1, opacity: 1, duration: .45, ease: 'back.out(1.6)' }, 'ring')
+      .to(o, { r: r1, duration: .45, ease: 'back.out(1.6)', onUpdate: clip }, 'ring')
+      .call(() => { gsap.set(target, { opacity: 1 }); $$(layer, '.fx-fly').forEach(x => x.style.opacity = 0); }, null, 'ring+=.4')
+      .to(o, { r: max, duration: .6, ease: 'power2.in', onUpdate: clip }, 'ring+=.55')
+      .to(iris, { scale: max / r1, duration: .6, ease: 'power2.in' }, 'ring+=.55')
+      .to(iris, { opacity: 0, duration: .3, ease: 'none' }, 'ring+=.8')
+      .call(() => rest.play(), null, 'ring+=.75');
+    layer.addEventListener('pointerdown', () => tl.progress(1), { once: true });
+    layer.style.pointerEvents = 'auto';
+    return true;
   }
-  if (rest) tl.call(() => rest.play(), null, 'open+=.35');
-  else tl.call(() => enter(root), null, 'open+=.3');
+}
+// 房间号拆成一位一位的 span；不在大厅（直接回到游戏里）就临时在屏幕中间放一个
+function enterNumber(root, code, inLobby) {
+  let host = inLobby ? $1(root, '.room-no') : null, cover = null;
+  if (!host) {
+    cover = document.createElement('div');
+    cover.className = 'fx-enter';
+    cover.innerHTML = '<div class="room-no disp hl2"></div>';
+    fxLayer().appendChild(cover);
+    host = $1(cover, '.room-no');
+  }
+  host.classList.remove('flick');
+  host.innerHTML = [...String(code)].map(ch => '<span class="fx-dg">' + ch.replace(/[<>&"]/g, '') + '</span>').join('');
+  const restore = () => { if (host.isConnected && !cover) host.textContent = code; };
+  return { host, cover, digits: $$(host, '.fx-dg'), restore };
+}
+function roomDoor(root, code, inLobby) {
+  if (inLobby && morphIn(root, code)) return;
+  if (fromLayer) { fromLayer.remove(); fromLayer = fromData = null; }
+  const num = enterNumber(root, code, inLobby);
+  const rest = inLobby ? lobbyIn(root, { paused: true, skipNo: true }) : null;
+  const host = num.host, r = host.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const max = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) + 40;
+  const r1 = r.width / 2 + 26;
+  // 在大厅里：大厅裁成圆形慢慢放大（只画圆里面，不会卡）；不在大厅（回到游戏中）：房间号盖在上面，光圈过后淡出
+  const clipEl = num.cover ? null : root;
+  const ox = clipEl ? cx - root.getBoundingClientRect().left : 0, oy = clipEl ? cy - root.getBoundingClientRect().top : 0;
+  const o = { r: 0 };
+  const clip = () => { if (clipEl) clipEl.style.clipPath = 'circle(' + o.r.toFixed(1) + 'px at ' + ox + 'px ' + oy + 'px)'; };
+  clip();
+  const ring = document.createElement('div');
+  ring.className = 'fx-ring';
+  ring.style.cssText = 'left:' + (cx - r1) + 'px;top:' + (cy - r1) + 'px;width:' + (2 * r1) + 'px;height:' + (2 * r1) + 'px';
+  fxLayer().appendChild(ring);
+  gsap.set(ring, { scale: 0, opacity: 0 });
+  const done = () => {
+    num.restore();
+    if (clipEl) clipEl.style.clipPath = '';
+    if (num.cover && num.cover.parentNode) num.cover.parentNode.removeChild(num.cover);
+    ring.remove();
+    if (rest && rest.progress() < 1 && !rest.isActive()) rest.play();
+    if (!inLobby) enter(root);
+  };
+  const tl = gsap.timeline({ onComplete: done });
+  gsap.set(num.digits, { opacity: 0, y: 10 });
+  tl.to(ring, { scale: 1, opacity: 1, duration: .45, ease: 'back.out(1.6)' })
+    .to(o, { r: r1, duration: .45, ease: 'back.out(1.6)', onUpdate: clip }, 0)
+    .to(num.digits, { opacity: 1, y: 0, duration: .3, stagger: .05, ease: 'power2.out', clearProps: CLEAR }, .1)
+    .addLabel('open', .75)
+    .to(o, { r: max, duration: .6, ease: 'power2.in', onUpdate: clip }, 'open')
+    .to(ring, { scale: max / r1, duration: .6, ease: 'power2.in' }, 'open')
+    .to(ring, { opacity: 0, duration: .3, ease: 'none' }, 'open+=.25');
+  if (rest) tl.call(() => rest.play(), null, 'open+=.2');
+  if (num.cover) tl.to(num.cover, { opacity: 0, duration: .3 }, 'open+=.2');
   // 点一下跳过
-  el.addEventListener('pointerdown', () => tl.progress(1), { once: true });
+  const skip = () => tl.progress(1);
+  (num.cover || document).addEventListener('pointerdown', skip, { once: true });
 }
 
 // ---------- 各游戏的关键一刻 ----------
@@ -458,23 +587,11 @@ function special(p, c, root) {
   if (c.view === 'room' && !same && shouldDoor(c.code)) { roomDoor(root, c.code, c.game === null); return true; }
   if (c.view === 'room' && c.game === null) { lobbyIn(root); return true; }
   if (c.view === 'room' && same && p.game === null && c.game && zoomFrom && Date.now() - zoomFrom.t < 5000) { cardZoom(root); return true; }
-  if (c.game === 'dice' && c.dicePhase === 'rolling' && sameGame && p.dicePhase === 'ready') {
-    const items = $$(root, 'main.screen > *');
-    gsap.set(items, { opacity: 0 });
-    countdown().add(() => { gsap.set(items, { clearProps: 'opacity' }); enter(root); }, COUNT - .3);
-    return true;
-  }
-  if (c.game === 'bluff' && c.bPhase === 'recruit' && sameGame && p.bPhase === 'setup') {
-    const items = $$(root, 'main.screen > *');
-    gsap.set(items, { opacity: 0 });
-    countdown().add(() => { gsap.set(items, { clearProps: 'opacity' }); enter(root); }, COUNT - .3);
-    return true;
-  }
+  // 开局不再倒数 3 2 1，直接进场
+  if (c.game === 'dice' && c.dicePhase === 'rolling' && sameGame && p.dicePhase === 'ready') { enter(root); return true; }
+  if (c.game === 'bluff' && c.bPhase === 'recruit' && sameGame && p.bPhase === 'setup') { enter(root); return true; }
   if (c.game === 'undercover' && ['discuss', 'vote'].includes(c.uPhase) && sameGame && (p.uPhase === 'setup' || p.uPhase === 'result')) {
-    const card = $1(root, 'main.screen > .qcard'), items = $$(root, 'main.screen > *');
-    gsap.set(items, { opacity: 0 });
-    countdown().add(() => { gsap.set(items.filter(x => x !== card), { clearProps: 'opacity' }); enter(root, [card]); dealCard(card); }, COUNT - .3);
-    return true;
+    const card = $1(root, 'main.screen > .qcard'); enter(root, [card]); dealCard(card); return true;
   }
   if (c.game === 'dice' && c.dicePhase === 'reveal' && sameGame && p.dicePhase !== 'reveal') { diceReveal(root); return true; }
   if (c.game === 'truth' && c.truthQ && c.truthQ !== (sameGame ? p.truthQ : null)) {
@@ -684,6 +801,7 @@ function modal(el) {
   gsap.from($$(el, '.modal'), { scale: .85, y: 20, duration: .4, ease: 'back.out(2)', clearProps: 'transform' });
 }
 
-window.LdcMotion = { skinSwap, scoreBubble, init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
+drawFrom();
+window.LdcMotion = { captureFrom, skinSwap, scoreBubble, init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
   markGame, voteStamp, doorClose, doorOpen };
 })();

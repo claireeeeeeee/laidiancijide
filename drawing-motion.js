@@ -44,20 +44,6 @@ function layer(css) {
   return el;
 }
 const drop = el => { if (el.parentNode) el.parentNode.removeChild(el); };
-const COUNT = 2.4;
-function countdown() {
-  const el = layer('display:grid;place-items:center;background:color-mix(in srgb,var(--bg-solid) 78%,transparent)');
-  el.innerHTML = ['3', '2', '1', '开始！'].map((t, i) => `<b style="grid-area:1/1;opacity:0;line-height:1;font-family:var(--disp);font-weight:var(--disp-w);font-size:${i === 3 ? 64 : 120}px;color:var(${i === 3 ? '--a1' : '--a2'})">${t}</b>`).join('');
-  const nums = $$(el, 'b');
-  const tl = gsap.timeline({ onComplete: () => drop(el) });
-  nums.forEach((n, i) => {
-    const last = i === nums.length - 1;
-    tl.fromTo(n, { scale: 2.4, opacity: 0 }, { scale: 1, opacity: 1, duration: .28, ease: 'back.out(2.4)' }, i ? '>' : 0)
-      .to(n, { scale: last ? 1.5 : .6, opacity: 0, duration: last ? .35 : .22, ease: 'power2.in' }, '+=.25');
-  });
-  tl.to(el, { opacity: 0, duration: .2 }, '-=.2');
-  return tl;
-}
 function confetti(delay = 0) {
   const el = layer('overflow:hidden');
   const colors = ['--a1', '--a2', '--a3'].map(v => cssColor(v, 1)).concat(['#FFD25A', '#ffffff']);
@@ -202,10 +188,9 @@ function after(page, info) {
     if (c.phase === 'result' && d.result && p && p.game === c.game) { result(page, d.result.blank, true); return; }
     if (c.phase === 'roles') {
       const card = $1(page, ':scope > .qcard');
-      // 刚从大厅开局：先倒数 3 2 1，再发身份
-      const fresh = p && p.phase === 'lobby', wait = fresh ? COUNT - .2 : .1;
-      if (fresh) { const items = $$(page, ':scope > *'); gsap.set(items, { opacity: 0 }); countdown(); gsap.delayedCall(wait - .1, () => gsap.set(items.filter(x => x !== card), { clearProps: 'opacity' })); }
-      gsap.delayedCall(wait - .1, () => enter(page, [card]));
+      // 开局不倒数，直接发身份
+      const wait = .1;
+      enter(page, [card]);
       // 发身份：和主站一样，卡片从右上角转着飞进来，落定后翻一下面
       if (card) gsap.timeline({ delay: wait })
         .fromTo(card, { x: () => window.innerWidth * .7, y: () => -window.innerHeight * .6, rotation: 38, scale: .7, opacity: 0 },

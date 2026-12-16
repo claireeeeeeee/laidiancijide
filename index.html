@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- 字体不阻塞页面：加载不到（比如国内网络）就用系统字体 -->
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&family=Noto+Sans+SC:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="style.css?v=31">
+<link rel="stylesheet" href="style.css?v=39">
 <link rel="stylesheet" href="install-guide.css?v=1">
 <link rel="stylesheet" href="drawing.css?v=2">
 <script>
@@ -33,6 +33,11 @@
       skin = hour >= 19 || hour < 6 ? 'night' : 'oc';
     }
     document.documentElement.dataset.skin = skin;
+    // 刚从首页输入房间号进来：先把字体表加载好再画第一帧，格子里的数字不会先变成别的字体再跳回来
+    try {
+      if (sessionStorage.getItem('ldc_enter_from' + (player ? '_p' + player : '')))
+        document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&family=Noto+Sans+SC:wght@400;500;700;900&display=swap">');
+    } catch (e) {}
   })();
 </script>
 </head>
@@ -40,6 +45,30 @@
 <div id="app" class="app"></div>
 <div id="overlay"></div>
 <div id="toast" class="toast hide" role="status" aria-live="polite"></div>
+<script>
+  // 进房第一帧：把首页刚输入的格子原样画在原位（字体、颜色、边框、位置都照抄），motion.js 加载后让它们飞成房间号
+  (() => {
+    try {
+      const q = new URLSearchParams(location.search);
+      const key = 'ldc_enter_from' + (q.has('mock') && q.get('p') ? '_p' + q.get('p') : '');
+      const raw = sessionStorage.getItem(key);
+      sessionStorage.removeItem(key);
+      const f = raw && JSON.parse(raw);
+      if (!f || !f.boxes || Date.now() - f.t > 15000 || q.get('r') !== f.code) return;
+      if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const t = f.text, esc = v => String(v).replace(/"/g, "'");
+      f.fs = parseFloat(t.fontSize); f.rects = f.boxes;
+      const fx = document.createElement('div'); fx.id = 'fx'; fx.setAttribute('aria-hidden', 'true');
+      const layer = document.createElement('div'); layer.className = 'fx-morph';
+      const pos = r => 'left:' + r.x + 'px;top:' + r.y + 'px;width:' + r.w + 'px;height:' + r.h + 'px;';
+      layer.innerHTML = f.boxes.map((r, i) =>
+        '<i class="fx-box fold" style="' + pos(r) + 'animation-delay:' + (i * 40) + 'ms;background:' + r.bg + ';border:' + r.bw + ' solid ' + r.bd + ';border-radius:' + r.br + ';box-shadow:' + esc(r.sh) + '"></i>'
+        + '<em class="fx-src" style="' + pos(r) + 'font-family:' + esc(t.fontFamily) + ';font-size:' + t.fontSize + ';font-weight:' + t.fontWeight + ';color:' + t.color + ';text-shadow:' + esc(t.textShadow) + '">' + f.code[i] + '</em>').join('');
+      fx.appendChild(layer); document.body.appendChild(fx);
+      window.__ldcFrom = { f, layer };
+    } catch (e) {}
+  })();
+</script>
 <script src="config.js?v=10"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
@@ -49,7 +78,7 @@
 <script src="install-guide.js?v=1"></script>
 <script src="push.js?v=1"></script>
 <script src="vendor/gsap.min.js?v=3.12.5"></script>
-<script src="motion.js?v=10"></script>
-<script src="app.js?v=48"></script>
+<script src="motion.js?v=23"></script>
+<script src="app.js?v=51"></script>
 </body>
 </html>

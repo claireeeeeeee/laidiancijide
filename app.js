@@ -85,10 +85,14 @@ const myGame = () => ((st().where || {})[me()]) || null;
 const inGameIds = g => players().filter(p => p.online && (st().where || {})[p.id] === g).map(p => p.id);
 const gameSeatCount = g => players().filter(p => st().where?.[p.id] === g).length;
 // 打过字之后重新加载一次页面再进房间：清掉 iPhone「摇动以撤销」的撤销记录，摇骰子时就不会弹「撤销键入」
+// 换页时浏览器自带的过渡（View Transitions）：只给进房这一次用，旧页面淡出、新页面淡入，中间不会闪白
+window.addEventListener('pageswap', e => { if (e.viewTransition && !window.__ldcEntering) e.viewTransition.skipTransition(); });
 function cleanEnter(code) {
   const u = new URL(location.href); u.hash = '';
   u.searchParams.set('r', code);
-  try { sessionStorage.setItem('ldc_enter_fx', code); } catch (e) {}   // 让 motion.js 播一次进房动画
+  try { sessionStorage.setItem('ldc_enter_fx' + PS, code); } catch (e) {}   // 让 motion.js 播一次进房动画
+  if (window.LdcMotion && LdcMotion.captureFrom) LdcMotion.captureFrom(code);
+  window.__ldcEntering = true;   // 记下输入的房间号在哪，进房后从那里飞过去
   try { (document.activeElement || {}).blur && document.activeElement.blur(); } catch (e) {}
   location.replace(u.toString());
 }
