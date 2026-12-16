@@ -703,7 +703,7 @@ function incremental(p, c, root) {
         return;
       }
       if (tag) gsap.set(tag, { opacity: 0 });
-      const tl = yellowCard(helpers.pname(id), tag || row);
+      const tl = yellowCard(row && row.classList.contains('wnote') ? '你' : helpers.pname(id), tag || row);
       if (tag) tl.fromTo(tag, { scale: 0, rotation: -20, opacity: 1 }, { scale: 1, rotation: 0, duration: .35, ease: 'back.out(3)', clearProps: CLEAR }, .6);
       if (row) shake(row, .65, tl);
     });

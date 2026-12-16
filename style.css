@@ -416,6 +416,9 @@ textarea.king-field{resize:vertical}
 .wchip.is-warned{border-color:var(--yc-d)}
 .wchip .wtag{position:absolute;top:-9px;right:-4px;width:17px;height:23px;padding:0;margin:0;border-radius:3px;background:var(--yc);border:1.5px solid var(--yc-d);font-size:0;color:var(--yc-ink);transform:rotate(12deg);box-shadow:0 2px 5px #0003;display:grid;place-items:center}
 .wchip .wtag::after{content:"!";font-size:12px;font-weight:900}
+.wnote{display:flex;align-items:center;gap:14px;margin-top:12px;padding:12px 16px;border-radius:var(--radius);background:color-mix(in srgb,#FFD25A 24%,var(--surface-solid));border:1.5px solid #E0A800;color:var(--ink);font-size:16px}
+.wnote .wtag{width:26px;height:36px;padding:0;margin:0;border-radius:4px;background:#FFD25A;border:2px solid #E0A800;color:#3a2a00;font-size:0;transform:rotate(-8deg);display:grid;place-items:center;box-shadow:0 3px 8px #0003;flex:none}
+.wnote .wtag::after{content:"!";font-size:15px;font-weight:900}
 .btn.wbtn{background:var(--yc);color:var(--yc-ink);border:0;box-shadow:0 4px 0 var(--yc-d);display:flex;align-items:center;justify-content:center;gap:10px}
 .btn.wbtn i{width:14px;height:19px;border-radius:2px;background:#fff8;border:1.5px solid var(--yc-ink);transform:rotate(-10deg)}
 .btn.wbtn:disabled{background:var(--surface-solid);color:var(--muted);box-shadow:none;border:1.5px dashed var(--line);opacity:1}

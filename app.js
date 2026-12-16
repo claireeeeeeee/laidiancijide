@@ -580,6 +580,8 @@ function bluffHTML() {
   const links = (redraw) => `<div class="foot"><button class="link" data-act="b-rules-top">规则</button>${redraw ? '<button class="link" data-act="b-redraw">换题</button>' : ''}<button class="link" data-act="b-void">这轮作废</button></div>`;
   const rulesTop = S.bRulesTop ? bluffRules(true, 'b-rules-top') : '';
   const q = b.q || {};
+  // 被大聪明警告了：自己手机上一直显示，直到本轮揭晓
+  const myWarn = !isSmart && (b.warned || []).includes(my) ? `<div class="wnote" data-pid="${esc(my)}"><span class="wtag">警告</span><b>你收到了一张警告牌</b></div>` : '';
 
   if (b.phase === 'setup') {
     const on = gameSeatCount('bluff');
@@ -686,7 +688,7 @@ function bluffHTML() {
       ${isSmart ? rulesTop : ''}
       <div class="h-cap">${roundText(b)}</div>
       <h1 class="h-title disp">线下讨论</h1>
-      ${bluffCard(b)}
+      ${bluffCard(b)}${myWarn}
       ${isSmart ? `<div class="stack discussion-actions">
         ${rows ? `<section class="wbox" aria-label="警告牌">
           <div class="wbox-head"><div class="wdeck" aria-hidden="true">${deck}</div>
@@ -701,7 +703,7 @@ function bluffHTML() {
     if (!canSmart) return `
       <div class="h-cap">${roundText(b)}</div>
       <h1 class="h-title disp">大聪明正在指认</h1>
-      ${bluffCard(b)}`;
+      ${bluffCard(b)}${myWarn}`;
     const cands = b.order || [];
     if (S.bPick && !cands.includes(S.bPick)) S.bPick = null;
     return `
