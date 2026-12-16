@@ -856,7 +856,7 @@ function overlayRun(S, el) {
   if (sheet && sheet !== p.sheet) {
     gsap.from($$(el, '.sheet-bg'), { opacity: 0, duration: .25, clearProps: 'opacity' });
     gsap.from($$(el, '.sheet'), { yPercent: 100, duration: .4, ease: 'power3.out', clearProps: 'transform' });
-    if (sheet === 'scores') boardIn(el);
+    if (sheet === 'scores' || sheet === 'me') boardIn(el);
   }
   if (menu && !p.menu) gsap.from($$(el, '.menu'), { opacity: 0, scale: .9, y: -8, transformOrigin: 'top right', duration: .25, ease: 'back.out(2)', clearProps: CLEAR });
 }

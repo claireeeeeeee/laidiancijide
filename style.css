@@ -306,6 +306,16 @@ body.kb .spark{display:none}
 body.kb .h-title{font-size:30px;margin-bottom:10px}
 body.kb .push{margin-top:16px}
 body.kb .sheet-bg{height:var(--vvh,100%);bottom:auto;top:0}
+/* 个人中心 */
+.me-head{display:flex;align-items:center;gap:14px}
+.me-head > i{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:900;font-style:normal;flex:none}
+.me-id{flex:1;min-width:0;display:grid;gap:2px}
+.me-id h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me-id small{font-size:14px;color:var(--muted)}
+.me-id small b{color:var(--ink);font-size:16px}
+.me-cap{display:flex;justify-content:space-between;align-items:baseline;margin-top:4px;font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.08em}
+.me-cap .link{padding:0;font-size:13px;letter-spacing:0;font-weight:400}
+.sheet .me-cap + .board{margin:0}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .row2:has(> span:first-child + span:last-child){display:none}
 .toast{top:calc(env(safe-area-inset-top) + 60px)}

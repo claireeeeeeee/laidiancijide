@@ -134,6 +134,20 @@ function setSkin(k) {
 const skinBtn = () => `<button class="icon-btn round" data-act="skin" aria-label="皮肤和音效设置" aria-haspopup="true"><span class="skin-dot"></span></button>`;
 const profileLink = () => !A.MOCK && Account.state.user
   ? `<a class="icon-btn player-profile-link" href="${esc(Account.pageURL())}" title="${esc(Account.state.user.nickname)}"><span class="player-profile-avatar" aria-hidden="true">${esc([...Account.state.user.nickname][0])}</span>个人中心</a>` : '';
+// 房间里的个人中心：自己的积分、排名、改名字、离开房间
+const meBtn = () => {
+  const my = players().find(p => p.id === me());
+  return `<button class="icon-btn player-profile-link" data-act="me" aria-haspopup="dialog"><span class="player-profile-avatar" aria-hidden="true">${esc([...(my ? my.name : '')][0] || '?')}</span>个人中心</button>`;
+};
+const pts = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
+// 积分榜：同分同名次
+function boardHTML(list) {
+  let rank = 0, last = null;
+  const rows = list.map((p, i) => { if (p.balance !== last) { rank = i + 1; last = p.balance; } return { ...p, rank }; });
+  return rows.length ? `<div class="board">${rows.map(p => `<div class="brow ${p.me ? 'me' : ''} ${p.rank === 1 && p.balance > 0 ? 'top' : ''}">
+      <span class="brank">${p.rank}</span><span class="bname">${esc(p.name)}${p.me ? '<em>我</em>' : ''}${p.room_points ? `<small>本房间 ${pts(p.room_points)}</small>` : ''}</span>
+      <b class="bpts">${p.balance}</b></div>`).join('')}</div>` : '<p>房间里还没有人</p>';
+}
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const dieHTML = (v, cls = '') => `<div class="die ${cls}" id="die" role="img" aria-label="${v ? v + ' 点' : '骰子'}">${
   Array.from({ length: 9 }, (_, i) => `<span class="${PIPS[v || 6].includes(i) ? 'on' : ''}"></span>`).join('')}</div>`;
@@ -224,7 +238,7 @@ function lobbyHTML() {
   return `
     <div class="room-cap">房间号</div>
     <div class="room-no disp hl2 ${S.flicked ? '' : 'flick'}">${esc(S.code)}</div>
-    <div class="share"><button class="chip" data-act="copy-link">复制链接</button><button class="chip" data-act="share">二维码</button><button class="chip" data-act="scores">积分榜</button></div>
+    <div class="share"><button class="chip" data-act="copy-link">复制链接</button><button class="chip" data-act="share">二维码</button></div>
     ${peopleHTML()}
     ${window.LdcInstallGuide.slot()}
     <div class="push"></div>
@@ -232,8 +246,7 @@ function lobbyHTML() {
       const ready = A.GAMES_READY.includes(g.id);
       const n = inGameIds(g.id).length;
       return `<button class="g ${ready ? '' : 'soon'}" data-act="goto" data-game="${g.id}"><span class="k ${g.hl}">${g.k}</span><h3>${g.name}${!ready ? '<small>下一版</small>' : n ? `<small>${n} 人在玩</small>` : ''}</h3></button>`;
-    }).join('')}<a class="g draw-home" href="${drawingLink(S.code)}"><span class="k hl3">画</span><h3>有内鬼，继续画！</h3></a></div>
-    <div class="foot"><button class="link" data-act="rename">改名字</button><button class="link" data-act="leave">离开房间</button></div>`;
+    }).join('')}<a class="g draw-home" href="${drawingLink(S.code)}"><span class="k hl3">画</span><h3>有内鬼，继续画！</h3></a></div>`;
 }
 function diceHTML() {
   const d = st().dice || {}, my = me();
@@ -928,7 +941,7 @@ function roomHTML() {
     <div class="grow"></div>
     ${canPause ? '<button class="icon-btn" data-act="pause">暂停</button>' : ''}
     ${inGame ? '<button class="icon-btn" data-act="share">邀请</button>' : ''}
-    ${profileLink()}${skinBtn()}
+    ${meBtn()}${skinBtn()}
   </div>
   ${S.offline ? '<div class="offline-bar">网络断了，正在重连…</div>' : ''}
   ${inviteHTML()}
@@ -968,14 +981,16 @@ function sheetHTML() {
     inner = `<h2>改名字</h2><input type="text" id="renameInput" maxlength="12" value="${esc(my ? my.name : '')}">
       <div class="row2"><button class="btn b3" data-act="close">取消</button><button class="btn b1" data-act="rename-save">保存</button></div>`;
   } else if (sh.type === 'scores') {
-    // 同分同名次
-    let rank = 0, last = null;
-    const rows = sh.list.map((p, i) => { if (p.balance !== last) { rank = i + 1; last = p.balance; } return { ...p, rank }; });
-    const pts = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
-    inner = `<h2>积分榜</h2>${rows.length ? `<div class="board">${rows.map(p => `<div class="brow ${p.me ? 'me' : ''} ${p.rank === 1 && p.balance > 0 ? 'top' : ''}">
-      <span class="brank">${p.rank}</span><span class="bname">${esc(p.name)}${p.me ? '<em>我</em>' : ''}${p.room_points ? `<small>本房间 ${pts(p.room_points)}</small>` : ''}</span>
-      <b class="bpts">${p.balance}</b></div>`).join('')}</div>` : '<p>房间里还没有人</p>'}
-      <button class="btn b3" data-act="close">关闭</button>`;
+    inner = `<h2>积分榜</h2>${boardHTML(sh.list)}<button class="btn b3" data-act="close">关闭</button>`;
+  } else if (sh.type === 'me') {
+    const my = players().find(p => p.id === me()) || { name: '', seat: 0 }, mine = (sh.list || []).find(p => p.me);
+    const acct = !A.MOCK && Account.state.user ? `<a class="link me-acct" href="${esc(Account.pageURL())}">积分记录 ›</a>` : '';
+    inner = `<div class="me-head"><i class="av${my.seat % 3}" aria-hidden="true">${esc([...my.name][0] || '?')}</i>
+      <div class="me-id"><h2>${esc(my.name)}</h2>${mine ? `<small>积分 <b>${mine.balance}</b>${mine.room_points ? ` · 本房间 ${pts(mine.room_points)}` : ''}</small>` : ''}</div>
+      <button class="chip" data-act="rename">改名字</button></div>
+      <div class="me-cap"><span>排名</span>${acct}</div>
+      ${sh.list ? boardHTML(sh.list) : `<p>${ERR.scores_unavailable}</p>`}
+      <div class="row2"><button class="btn b3 me-leave" data-act="leave">离开房间</button><button class="btn b1" data-act="close">关闭</button></div>`;
   } else if (sh.type === 'leave') {
     inner = `<h2>离开房间？</h2><p>用这台手机再打开链接，会回到原来的身份。</p>
       <div class="row2"><button class="btn b3" data-act="close">取消</button><button class="btn b1" data-act="leave-yes">离开</button></div>`;
@@ -1005,7 +1020,7 @@ function watchBalance() {
   A.scores(S.code, S.token).then(r => {
     const mine = r && r.ok !== false && (r.players || []).find(p => p.me);
     if (!mine) return;
-    if (balSeen !== null && mine.balance !== balSeen && window.LdcMotion) LdcMotion.scoreBubble(app.querySelector('[data-act="scores"]'), mine.balance - balSeen);
+    if (balSeen !== null && mine.balance !== balSeen && window.LdcMotion) LdcMotion.scoreBubble(app.querySelector('[data-act="me"]'), mine.balance - balSeen);
     balSeen = mine.balance;
   }).catch(() => {}).finally(() => { balBusy = false; });
 }
@@ -1494,6 +1509,10 @@ async function handle(a, ds = {}, el) {
       case 'copy-code-link': toast(await copy(roomLink(ds.code)) ? '链接已复制' : '复制不了，长按房间号自己复制'); break;
       case 'copy-link': toast(await copy(roomLink(S.code)) ? '链接已复制' : '复制不了，长按地址自己复制'); break;
       case 'share': S.sheet = { type: 'share' }; renderOverlay(); break;
+      case 'me': {
+        const r = await A.scores(S.code, S.token).catch(() => null);
+        S.sheet = { type: 'me', list: r && r.ok !== false ? r.players || [] : null }; renderOverlay(); break;
+      }
       case 'scores': {
         const r = await A.scores(S.code, S.token);
         if (!r || r.ok === false) { toast(ERR[r && r.error] || ERR.scores_unavailable); break; }
