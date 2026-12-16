@@ -118,6 +118,16 @@ function meIn(root) {
   tl.from($$(root, '.me-skins button'), { opacity: 0, scale: .6, rotation: -8, duration: .45, stagger: .04, ease: 'back.out(2.4)' }, end)
     .from($$(root, '.me-rows > *, .me-leave'), { opacity: 0, y: 14, duration: .35, stagger: .05 }, end + .15);
 }
+// 结算页「你赢了」像盖章一样砸下来；「你输了」掉下来晃一下
+function mineIn(el) {
+  if (!el) return;
+  if (el.classList.contains('win')) gsap.timeline({ delay: .25 })
+    .from(el, { opacity: 0, scale: 2.6, rotation: -14, duration: .3, ease: 'power4.in', clearProps: CLEAR })
+    .to(el, { scale: 1.08, duration: .1, yoyo: true, repeat: 1, ease: 'power1.out', clearProps: 'transform' });
+  else gsap.timeline({ delay: .25 })
+    .from(el, { opacity: 0, y: -40, duration: .45, ease: 'bounce.out', clearProps: CLEAR })
+    .to(el, { rotation: -4, duration: .12, yoyo: true, repeat: 3, ease: 'sine.inOut', clearProps: 'transform' });
+}
 // 换了头像：翻一圈换上新的
 function avSwap(el) {
   if (!on() || !el) return;
@@ -856,7 +866,7 @@ function run(S, root) {
   if (modalNew) modal($1(root, '.modal-bg'));
   const same = p && p.view === c.view && p.code === c.code;
   const sameGame = same && p.game === c.game;
-  if (!p || p.page !== c.page) { if (!special(p, c, root)) enter(root); }
+  if (!p || p.page !== c.page) { if (!special(p, c, root)) enter(root); if (p) mineIn($1(root, '.myres')); }
   else if (same) incremental(p, c, root);
   if (!same) return;
   if (c.invite && c.invite !== p.invite) gsap.from($$(root, '.ask.invite'), { opacity: 0, y: -36, scale: .96, duration: .5, ease: 'back.out(1.8)', clearProps: CLEAR });

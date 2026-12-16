@@ -826,6 +826,8 @@ function bluffHTML() {
   return '';
 }
 
+// 结算页上的「你赢了 / 你输了」，没参加这局就不显示
+const mineHTML = (res, side) => res ? `<div class="myres ${res}"><b>${res === 'win' ? '你赢了' : '你输了'}</b><span>你是${side}</span></div>` : '';
 function undercoverHTML() {
   const u = st().undercover || { phase: 'setup' };
   const online = inGameIds('undercover'), my = me();
@@ -851,9 +853,10 @@ function undercoverHTML() {
     const rows = u.players.map(id => {
       const role = id === u.whiteboard ? '白板' : u.spies.includes(id) ? '卧底' : '平民';
       const tone = role === '白板' ? 'hl3' : role === '卧底' ? 'hl2' : 'hl1';
-      return `<div class="row"><span class="who">${esc(pname(id))}</span><span class="tag ${tone}">${role}</span></div>`;
+      return `<div class="row ${id === me() ? 'me' : ''}"><span class="who">${esc(pname(id))}${id === me() ? '（我）' : ''}</span><span class="tag ${tone}">${role}</span></div>`;
     }).join('');
-    return `${title}<h1 class="h-title disp">${u.winner === 'spy' ? '卧底获胜' : '平民获胜'}</h1>
+    const mySide = my === u.whiteboard ? '白板' : u.spies.includes(my) ? '卧底' : '平民';
+    return `${title}${mineHTML(outcomeSound('undercover', {}, u, my), mySide)}<h1 class="h-title disp">${u.winner === 'spy' ? '卧底获胜' : '平民获胜'}</h1>
       <div class="qcard"><p>平民词 · ${esc(u.civil_word)}</p><p>卧底词 · ${esc(u.spy_word)}</p></div>
       <div class="list">${rows}</div>
       ${whiteboardSetting}
@@ -928,9 +931,9 @@ function werewolfHTML() {
   const update = w.last_event === 'no_votes' ? '无人投票，无人出局。' : w.last_event === 'tie' ? '再次平票，无人出局。' : dead.length ? esc(names(dead)) + '出局。'
     : w.last_event === 'dawn' ? '昨夜无人出局。' : '';
   const head = `<div class="h-cap">狼人杀 · 第 ${w.game_no} 局</div>`;
-  if (w.phase === 'result') return `${head}<h1 class="h-title disp">${w.winner === 'good' ? '好人获胜' : '狼人获胜'}</h1>
+  if (w.phase === 'result') return `${head}${mineHTML(outcomeSound('werewolf', {}, w, me()), (WEREWOLF_ROLES[(w.roles || {})[me()]] || [''])[0])}<h1 class="h-title disp">${w.winner === 'good' ? '好人获胜' : '狼人获胜'}</h1>
     ${update ? `<p class="note">${update}</p>` : ''}
-    <div class="list">${w.players.map(id => `<div class="row"><span class="who">${esc(pname(id))}</span>
+    <div class="list">${w.players.map(id => `<div class="row ${id === me() ? 'me' : ''}"><span class="who">${esc(pname(id))}${id === me() ? '（我）' : ''}</span>
       <span class="tag">${WEREWOLF_ROLES[w.roles[id]][0]}</span></div>`).join('')}</div>
     <div class="push stack"><button class="btn b1" data-act="w-start" ${enough ? '' : 'disabled'}>再来一局</button>
     ${enough ? '' : '<p class="note">需要正好 7 人才能开局。</p>'}</div>`;

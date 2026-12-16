@@ -174,8 +174,17 @@ body{min-height:100vh;min-height:100dvh;background:var(--bg-solid);background-im
 /* ---------- 摇骰子 ---------- */
 .h-cap{font-size:13px;color:var(--muted);margin-top:14px}
 .h-title{font-size:44px;line-height:1.1;margin:2px 0 16px}
+.myres{display:inline-flex;align-items:baseline;gap:10px;padding:8px 16px;border-radius:14px;margin:8px 0 6px;transform-origin:30% 60%}
+.myres b{font-family:var(--disp);font-weight:var(--disp-w);font-size:28px;line-height:1.1}
+.myres span{font-size:14px;font-weight:700;opacity:.8}
+.myres.win{background:var(--a3);color:var(--on-a3);box-shadow:0 6px 24px color-mix(in srgb,var(--a3) 45%,transparent)}
+.myres.lose{background:var(--well);color:var(--muted);border:1.5px dashed var(--line)}
+.myres.lose b{color:var(--ink)}
+.myres.win b{color:var(--on-a3);text-shadow:none;-webkit-text-fill-color:currentColor;background:none}
+.myres{align-self:flex-start}
 .list{border-radius:18px;background:var(--well);border:1px solid var(--line);padding:4px 16px;box-shadow:var(--shadow)}
 .row{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px dashed var(--line);min-height:56px}
+.list .row.me .who{font-weight:800}
 .row:last-child{border-bottom:0}
 .row .n{font-size:46px;width:44px;text-align:center;line-height:1;font-family:var(--disp);font-weight:var(--disp-w)}
 .row .who{flex:1;font-size:17px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
