@@ -54,7 +54,6 @@ const TCATS = {
   dare: ['搞怪表演', '社交挑战', '互动任务', '动作挑战', '随机整活'],
   quiz: ['明星娱乐', '影视动漫', '生活常识', '脑筋急转弯', '逻辑推理', '朋友默契']
 };
-const TIMERS = [[0, '不限'], [15, '15 秒'], [30, '30 秒'], [60, '60 秒'], [120, '2 分钟']];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------- 状态 ----------
@@ -293,12 +292,6 @@ function tCan(t, kind) {
 }
 const tActors = (t, kind) => (kind === 'chooser' && t.mode === 'dice' ? t.askers : tDoers(t));
 const typeName = id => (TTYPES.find(x => x.id === id) || {}).name || '';
-function timerText(t) {
-  if (typeof t.timer_left === 'number') return `${Math.ceil(t.timer_left / 1000)} 秒（暂停中）`;
-  if (typeof t.timer_end !== 'number') return '';
-  const left = t.timer_end - serverNow(), sec = Math.ceil(left / 1000);
-  return left <= 0 ? '时间到' : sec >= 60 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : `${sec} 秒`;
-}
 function truthHTML() {
   const t = st().truth || {}, my = me();
   const youOr = ids => ids.length === 1 && ids[0] === my ? '你' : esc(names(ids));
@@ -325,7 +318,6 @@ function truthHTML() {
       ${who ? `<p class="note" style="text-align:left;margin:-8px 0 12px">${who}</p>` : ''}
       <div class="types">${TTYPES.map(x => `<button class="type ${S.tType === x.id ? 'on' : ''}" data-act="t-type" data-type="${x.id}" ${can ? '' : 'disabled'}><span class="disp ${x.hl}">${x.name}</span></button>`).join('')}</div>
       <div class="chips">${['', ...cats].map(c => `<button class="chip ${S.tCat === c ? 'on' : ''}" data-act="t-cat" data-cat="${esc(c)}" ${can ? '' : 'disabled'}>${c || '随机'}</button>`).join('')}</div>
-      <div class="timer-row"><span>计时</span>${TIMERS.map(([v, n]) => `<button class="chip ${(t.timer || 0) === v ? 'on' : ''}" data-act="t-timer" data-secs="${v}">${n}</button>`).join('')}</div>
       <div class="push stack">
         ${can ? '<button class="btn b1" data-act="t-draw">抽一题</button>' : `<p class="note">等${esc(names(choosers.filter(x => onlineIds().includes(x))))}选题</p>`}
         ${t.mode !== 'dice' ? '<button class="link" data-act="t-restart">换个玩法</button>' : ''}
@@ -333,7 +325,6 @@ function truthHTML() {
   }
   if (t.phase === 'question' && t.q) {
     const q = t.q, canDo = tCan(t, 'doer'), canChoose = tCan(t, 'chooser'), doers = tDoers(t);
-    const tt = timerText(t);
     let extra = '';
     if (q.type === 'quiz' && q.has_answer && !t.show_answer) extra += '<button class="btn b3" data-act="t-answer">看答案</button>';
     if (t.show_answer && q.answer) extra += `<div class="answer"><b>答案</b>${esc(q.answer)}${q.explain ? `<small>${esc(q.explain)}</small>` : ''}</div>`;
@@ -346,7 +337,7 @@ function truthHTML() {
     return `
       <div class="h-cap">${typeName(q.type)}，${esc(q.cat)}</div>
       <h1 class="h-title disp">${doers.length ? `${youOr(doers)}${q.type === 'dare' ? '来挑战' : '来回答'}` : typeName(q.type)}</h1>
-      <div class="qcard"><p>${esc(q.text)}</p>${tt ? `<div class="timer" data-timer>${tt}</div>` : ''}</div>
+      <div class="qcard"><p>${esc(q.text)}</p></div>
       <div class="stack" style="margin-top:14px">${extra}</div>
       <div class="push stack" style="margin-top:16px">
         ${canDo ? '<button class="btn b1" data-act="t-done">完成</button>' : `<p class="note">等${esc(names(doers))}完成</p>`}
@@ -1201,12 +1192,6 @@ function tick() {
     if (left < -300) expired = true;
   });
   if (expired) refresh();
-  const t = st().truth;
-  if (t) document.querySelectorAll('[data-timer]').forEach(el => {
-    const txt = timerText(t);
-    if (txt === '时间到' && el.textContent && el.textContent !== txt && window.LdcMotion) LdcMotion.shake(el);
-    el.textContent = txt; el.classList.toggle('up', txt === '时间到');
-  });
 
 }
 
@@ -1458,7 +1443,6 @@ async function handle(a, ds = {}, el) {
       case 't-start': await act('t_start', { mode: ds.mode, order: ds.order || 'seat' }); break;
       case 't-type': S.tType = ds.type; S.tCat = ''; S.sig = ''; render(); break;
       case 't-cat': S.tCat = ds.cat || ''; S.sig = ''; render(); break;
-      case 't-timer': await act('t_timer', { secs: +ds.secs }); break;
       case 't-draw': await act('t_draw', { type: S.tType, cat: S.tCat }); break;
       case 't-redraw': { const q = (st().truth || {}).q; await act('t_draw', { type: q ? q.type : S.tType, cat: S.tCat && q && q.cat === S.tCat ? S.tCat : '' }); break; }
       case 't-answer': await act('t_answer'); break;
