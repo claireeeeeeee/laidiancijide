@@ -66,7 +66,47 @@ function rattle(when, frequency, amplitude) {
   voice(source, when, 0.065, amplitude, filter);
 }
 
+// 带滤波、滑音、颤音的音：赢输音效用
+function synth(when, frequency, length, amplitude, type, o = {}) {
+  const oscillator = context.createOscillator();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, when);
+  if (o.to) oscillator.frequency.exponentialRampToValueAtTime(o.to, when + (o.glide || length));
+  let lfo;
+  if (o.vib) {
+    lfo = context.createOscillator();
+    const depth = context.createGain();
+    lfo.frequency.value = o.vib; depth.gain.value = o.depth || 8;
+    lfo.connect(depth); depth.connect(oscillator.frequency);
+    lfo.start(when); lfo.stop(when + length + 0.01);
+    lfo.onended = () => { lfo.disconnect(); depth.disconnect(); };
+  }
+  let output = oscillator;
+  if (o.lp) {
+    output = context.createBiquadFilter();
+    output.type = 'lowpass'; output.frequency.value = o.lp;
+    oscillator.connect(output);
+  }
+  voice(oscillator, when, length, amplitude, output);
+}
+const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+
 const cues = {
+  // 赢了：8-bit 通关小旋律
+  win(at) {
+    let t = at;
+    [[67, 0.1], [72, 0.1], [76, 0.1], [79, 0.18], [76, 0.1], [79, 0.45]].forEach(([n, d]) => {
+      synth(t, midi(n + 12), d * 0.95, 0.14, 'square', { lp: 6000 });
+      synth(t, midi(n), d * 0.95, 0.08, 'triangle');
+      t += d;
+    });
+  },
+  // 输了：卡通弹簧往下掉，落地咚一声
+  lose(at) {
+    synth(at, 520, 0.55, 0.22, 'sine', { to: 90, glide: 0.5, vib: 18, depth: 40 });
+    synth(at + 0.45, 70, 0.25, 0.25, 'sine', { to: 40 });
+    rattle(at + 0.45, 400, 0.15);
+  },
   roll(at) {
     [0, 0.07, 0.14, 0.235, 0.36, 0.5].forEach((delay, i) => {
       rattle(at + delay, 1800 - i * 200, 0.28 - i * 0.022);
@@ -90,9 +130,9 @@ const cues = {
   }
 };
 
-function play(name) {
+function play(name, delay = 0) {
   if (!enabled || document.hidden || context?.state !== 'running' || !cues[name]) return;
-  cues[name](context.currentTime + 0.01);
+  cues[name](context.currentTime + 0.01 + delay);
 }
 
 function stopNight() {

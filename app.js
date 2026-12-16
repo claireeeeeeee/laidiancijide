@@ -1029,12 +1029,39 @@ function render() {
 }
 
 // ---------- 房间数据 ----------
+// 自己这一局是赢还是输（没参加就不放）
+function outcomeSound(game, old, current, me) {
+  if (game === 'undercover' && current.phase === 'result' && old.phase !== 'result') {
+    if (!(current.players || []).includes(me)) return;
+    const side = (current.spies || []).includes(me) || current.whiteboard === me ? 'spy' : 'civil';
+    return (current.winner === 'spy') === (side === 'spy') ? 'win' : 'lose';
+  }
+  if (game === 'werewolf' && current.phase === 'result' && old.phase !== 'result') {
+    const role = (current.roles || {})[me];
+    if (!role) return;
+    return (current.winner !== 'good') === ['wolf', 'king'].includes(role) ? 'win' : 'lose';
+  }
+  if (game === 'bluff' && current.phase === 'final' && old.phase !== 'final') {
+    const sc = current.scores || {};
+    if (!(me in sc)) return;
+    return (sc[me] || 0) >= Math.max(...Object.values(sc).map(v => v || 0)) ? 'win' : 'lose';
+  }
+}
+// 摇骰子揭晓：出题的人赢，挑战的人输，全员一样不放
+function diceOutcome() {
+  const d = st().dice || {};
+  if (d.phase !== 'reveal' || d.all_same) return;
+  if ((d.askers || []).includes(me())) sound.play('win', .45);
+  else if ((d.takers || []).includes(me())) sound.play('lose', .45);
+}
 function roomSound(previous, next) {
   if (!previous || previous.code !== next.code) return;
   const game = next.state?.where?.[next.me];
   if (!game || previous.state?.where?.[previous.me] !== game) return;
   const old = previous.state[game], current = next.state[game];
   if (!old || !current) return;
+  const outcome = outcomeSound(game, old, current, next.me);
+  if (outcome) return outcome;
 
   if (game === 'dice') {
     if (current.phase === 'reveal' && old.phase !== 'reveal') return 'reveal';
@@ -1075,7 +1102,7 @@ function setData(d) {
     !(d.state.paused && d.state.paused_game === 'bluff');
   sound.setNight(night);
   if (cue === 'reveal' && S.rolling && myGame() === 'dice') S.rollRevealCue = true;
-  else if (cue) sound.play(cue);
+  else if (cue) { sound.play(cue); if (cue === 'reveal' && myGame() === 'dice') diceOutcome(); }
   const kingKey = d.state?.king?.key || null;
   if (S.kingDraft.key !== kingKey) S.kingDraft = { key: kingKey, text: '', numbers: [] };
   const n = d.state && d.state.notice;
@@ -1240,7 +1267,7 @@ async function doRoll() {
   clearInterval(rollAnim); S.rolling = false; S.rollFace = null;
   if (r && r.value) { S.landed = true; setTimeout(() => { S.landed = false; }, 500); }
   if (r && r.players) { S.sig = ''; setData(r); } else render();
-  if (S.rollRevealCue && myGame() === 'dice') sound.play('reveal');
+  if (S.rollRevealCue && myGame() === 'dice') { sound.play('reveal'); diceOutcome(); }
   S.rollRevealCue = false;
   if (r && r.ok === false && r.error !== 'already') toast(ERR[r.error] || '出错了');
   if (r && r.ok !== false) A.bump(S.code);

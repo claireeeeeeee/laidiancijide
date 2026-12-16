@@ -125,7 +125,7 @@ function voteStamp(name) {
     .fromTo(card, { scale: 2.6, rotation: -2, opacity: 0 }, { scale: 1, rotation: -9, opacity: 1, duration: .32, ease: 'power4.in' })
     .to(card, { opacity: 0, scale: .92, duration: .35, ease: 'power2.in' }, '+=.6');
 }
-function result(page, blankId, live) {
+function result(page, blankId, live, cue) {
   if (live) {
     // 名单、题目先藏起来（题目那行写着空白画家是谁），聚光灯落定后再揭晓
     const hide = $$(page, ':scope > *');
@@ -133,7 +133,7 @@ function result(page, blankId, live) {
     // 揭晓完撒彩带
     gsap.set($1(page, '.draw-roster'), { opacity: 1 });
     gsap.set($$(page, '.draw-roster .st'), { opacity: 0 });
-    spotlight(page, blankId, () => { gsap.set(hide, { clearProps: 'opacity' }); gsap.set($$(page, '.draw-roster .st'), { clearProps: 'opacity' }); result(page, blankId, false); confetti(.3); });
+    spotlight(page, blankId, () => { if (cue && window.LdcSound) LdcSound.play(cue); gsap.set(hide, { clearProps: 'opacity' }); gsap.set($$(page, '.draw-roster .st'), { clearProps: 'opacity' }); result(page, blankId, false); confetti(.3); });
     return;
   }
   const tl = gsap.timeline({ delay: .1 });
@@ -185,7 +185,12 @@ function after(page, info) {
   if (!p || p.page !== c.page) {
     if (c.landing || !d) { enter(page); return; }
     if (info.history) { result(page, info.history.blank); return; }
-    if (c.phase === 'result' && d.result && p && p.game === c.game) { result(page, d.result.blank, true); return; }
+    if (c.phase === 'result' && d.result && p && p.game === c.game) {
+      // 自己赢了还是输了：抓到空白画家 = 普通玩家赢，没抓到 = 空白画家赢（没参加就不放）
+      const r = d.result, me = d.me;
+      const cue = (r.order || []).includes(me) ? ((r.caught ? me !== r.blank : me === r.blank) ? 'win' : 'lose') : null;
+      result(page, r.blank, true, cue); return;
+    }
     if (c.phase === 'roles') {
       const card = $1(page, ':scope > .qcard');
       // 开局不倒数，直接发身份
