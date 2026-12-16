@@ -325,7 +325,8 @@ textarea.king-field{resize:vertical}
 [data-skin="sakura"] .rolecard.r-smart .disp,[data-skin="sakura"] .rtag.r-smart{color:#c56b98}
 .rtag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
 .rtag.r-smart{color:var(--a3)} .rtag.r-honest{color:var(--a2)} .rtag.r-bluffer{color:var(--a1)} .rtag.r-none{color:var(--muted)}
-[data-skin="oc"] .rtag.r-smart{color:#c96d12}
+[data-skin="oc"] .rtag.r-smart,[data-skin="oc"] .t-smart,[data-skin="oc"] .rolecard.r-smart .disp{color:#1E9E6A}
+[data-skin="oc"] .rolecard.r-smart{border-color:#1E9E6A}
 .mine-role{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:14px;color:var(--muted)}
 .mine-role + .answer{margin-top:10px}
 .row.cur{background:linear-gradient(90deg,transparent,var(--line),transparent)}
