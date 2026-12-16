@@ -27,7 +27,16 @@ const GAMES = [
   { id: 'forest', name: '森林进化论', k: '森', hl: 'hl3' }
 ];
 const gameName = id => (GAMES.find(g => g.id === id) || {}).plain || (GAMES.find(g => g.id === id) || {}).name || '';
-const SKINS = [['night', '深夜'], ['oc', '蜜橙'], ['sakura', '樱粉']];
+const SKINS = [['night', '深夜'], ['oc', '蜜橙'], ['sakura', '樱粉'], ['mist', '星雾'], ['frost', '霜蓝'], ['ink', '墨红']];
+// 每套皮肤：浏览器顶栏颜色、菜单里的色块
+const SKIN_META = {
+  night: ['#1E1033', 'linear-gradient(135deg,#FF4FA3 50%,#3EE6E0 50%)'],
+  oc: ['#F3F7FC', 'linear-gradient(135deg,#FF9A3C 50%,#104E8B 50%)'],
+  sakura: ['#FFEAF3', 'linear-gradient(135deg,#FFCEE3 0 33%,#678EC9 33% 66%,#262277 66%)'],
+  mist: ['#ECE5F4', 'linear-gradient(135deg,#ECE5F4 0 33%,#8B7FD3 33% 66%,#C59E55 66%)'],
+  frost: ['#F3F8FC', 'linear-gradient(135deg,#E2EEF7 0 33%,#5AA8DC 33% 66%,#2B5A7D 66%)'],
+  ink: ['#1A1012', 'linear-gradient(135deg,#0B0708 0 33%,#E02B3E 33% 66%,#C9A04B 66%)']
+};
 const ERR = {
   scores_unavailable: '积分榜暂时打不开',
   werewolf_people: '正好七位玩家在场才能开局',
@@ -120,7 +129,7 @@ async function copy(text) {
 }
 function setSkin(k) {
   document.documentElement.dataset.skin = k; LS.set(SKIN_KEY, k);
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = k === 'night' ? '#1E1033' : k === 'oc' ? '#F3F7FC' : '#FFEAF3';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = (SKIN_META[k] || SKIN_META.night)[0];
 }
 const skinBtn = () => `<button class="icon-btn round" data-act="skin" aria-label="皮肤和音效设置" aria-haspopup="true"><span class="skin-dot"></span></button>`;
 const profileLink = () => !A.MOCK && Account.state.user
@@ -974,7 +983,7 @@ function menuHTML() {
   if (!S.menu) return '';
   const cur = document.documentElement.dataset.skin;
   return `<div class="menu" role="menu">${window.LdcI18n ? `<button class="sound-toggle" role="menuitem" data-lang-switch data-i18n-skip>${LdcI18n.switchLabel()}</button>` : ''}${SKINS.map(([k, n]) => `<button role="menuitemradio" aria-checked="${k === cur}" data-act="set-skin" data-skin="${k}">
-    <i style="background:${k === 'night' ? 'linear-gradient(135deg,#FF4FA3 50%,#3EE6E0 50%)' : k === 'oc' ? 'linear-gradient(135deg,#FF9A3C 50%,#104E8B 50%)' : 'linear-gradient(135deg,#FFCEE3 0 33%,#678EC9 33% 66%,#262277 66%)'}"></i>${n}</button>`).join('')}
+    <i style="background:${SKIN_META[k][1]}"></i>${n}</button>`).join('')}
     <button class="sound-toggle" role="menuitemcheckbox" aria-checked="${sound.enabled}" data-act="sound-toggle">音效 <span>${sound.enabled ? '开' : '关'}</span></button>
     ${window.LdcPush && LdcPush.visible() ? `<button class="sound-toggle" role="menuitemcheckbox" aria-checked="${!!S.pushOn}" data-act="push-toggle">消息通知 <span>${S.pushOn ? '开' : '关'}</span></button>` : ''}</div>`;
 }

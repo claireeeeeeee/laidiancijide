@@ -29,7 +29,7 @@ const storage = {
   set(k,v) { try { localStorage.setItem(k,v); } catch {} }
 };
 const skin = storage.get('ldc_skin');
-if (['night','oc','sakura'].includes(skin)) document.documentElement.dataset.skin = skin;
+if (['night','oc','sakura','mist','frost','ink'].includes(skin)) document.documentElement.dataset.skin = skin;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const makeToken = () => [...crypto.getRandomValues(new Uint8Array(32))].map(v => v.toString(16).padStart(2,'0')).join('');
 const session = makeToken();

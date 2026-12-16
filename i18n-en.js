@@ -6,7 +6,7 @@ window.LdcI18n && LdcI18n.add({
   '瞎掰王': 'Bluff King', '谁是卧底': "Who's the Spy", '狼人杀': 'Werewolf', '森林进化论': 'Forest Evolution',
   '有内鬼，继续画！': 'Imposter Doodle!', '有内鬼继续画': 'Imposter Doodle',
   '骰': 'D', '题': 'T', '王': 'K', '掰': 'B', '卧': 'S', '狼': 'W', '森': 'F', '画': 'P',
-  '深夜': 'Midnight', '蜜橙': 'Orange', '樱粉': 'Sakura', '音效': 'Sound', '消息通知': 'Notifications', '开': 'On', '关': 'Off',
+  '深夜': 'Midnight', '蜜橙': 'Orange', '樱粉': 'Sakura', '星雾': 'Stardust', '霜蓝': 'Frost', '墨红': 'Crimson', '音效': 'Sound', '消息通知': 'Notifications', '开': 'On', '关': 'Off',
   '下一版': 'Coming soon', '人在玩': 'playing',
 
   // ---------- 错误提示 ----------

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="i18n.js?v=2"></script>
-<script src="i18n-en.js?v=2"></script>
+<script src="i18n-en.js?v=3"></script>
 <script src="i18n-content.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>来点刺激的</title>
@@ -17,8 +17,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- 字体不阻塞页面：加载不到（比如国内网络）就用系统字体 -->
-<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&family=Noto+Sans+SC:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@700;900&display=swap">
+<link rel="stylesheet" href="style.css?v=43">
 <link rel="stylesheet" href="install-guide.css?v=1">
 <link rel="stylesheet" href="drawing.css?v=2">
 <script>
@@ -28,7 +28,7 @@
     const player = params.has('mock') && params.get('p');
     let skin;
     try { skin = localStorage.getItem('ldc_skin' + (player ? '_p' + player : '')); } catch (e) {}
-    if (!['night', 'oc', 'sakura'].includes(skin)) {
+    if (!['night', 'oc', 'sakura', 'mist', 'frost', 'ink'].includes(skin)) {
       const hour = new Date().getHours();
       skin = hour >= 19 || hour < 6 ? 'night' : 'oc';
     }
@@ -36,7 +36,7 @@
     // 刚从首页输入房间号进来：先把字体表加载好再画第一帧，格子里的数字不会先变成别的字体再跳回来
     try {
       if (sessionStorage.getItem('ldc_enter_from' + (player ? '_p' + player : '')))
-        document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&family=Noto+Sans+SC:wght@400;500;700;900&display=swap">');
+        document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@700;900&display=swap">');
     } catch (e) {}
   })();
 </script>
@@ -79,6 +79,6 @@
 <script src="push.js?v=1"></script>
 <script src="vendor/gsap.min.js?v=3.12.5"></script>
 <script src="motion.js?v=25"></script>
-<script src="app.js?v=58"></script>
+<script src="app.js?v=59"></script>
 </body>
 </html>

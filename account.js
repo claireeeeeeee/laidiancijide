@@ -15,7 +15,7 @@ const errors={network:'网络暂时无法连接，请重试。',server:'服务�
   name_conflict:'有相近的旧昵称，请输入原来的大小写，或请管理员帮你查找。',
   forbidden:'管理员密钥不正确。',not_found:'没有找到这个账号。',account_required:'请先登录。',bad_action:'请检查填写内容。'};
 const skin=localStorage.getItem('ldc_skin');
-if (['night','oc','sakura'].includes(skin)) document.documentElement.dataset.skin=skin;
+if (['night','oc','sakura','mist','frost','ink'].includes(skin)) document.documentElement.dataset.skin=skin;
 if (adminMode) document.title='账号管理 · 来点刺激的';
 back.href=safeReturn;
 let timer,busy=false,view='entry',profile=null,ledger=null,filters={},items=[],selected=null,adminKey='',results=null,query='';
