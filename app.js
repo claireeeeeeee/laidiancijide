@@ -878,7 +878,8 @@ function undercoverHTML() {
   const voted = u.voted.includes(my);
   const onlineVoters = u.alive.filter(id => online.includes(id));
   const targets = u.targets.filter(id => id !== my);
-  const displayed = voted ? [my] : u.targets.includes(my) ? u.targets : [...u.targets, my];
+  // 只显示台上的人（平票重投时只有平票的几位）；自己在台上就显示但不能投，不在台上就不显示
+  const displayed = voted ? [] : u.targets;
   const choices = alive ? displayed.map(id => id === my
     ? `<button type="button" class="cand self" disabled>${esc(pname(my))}（我）</button>`
     : `<button class="cand ${S.uChoice === id ? 'on' : ''}"
