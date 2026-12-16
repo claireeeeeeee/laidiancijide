@@ -60,7 +60,7 @@ function snap(S) {
   else if (g === 'undercover') phase = [u.phase, u.round, u.runoff];
   else if (g === 'werewolf') phase = [w.phase, w.game_no, w.night_no, w.step, w.runoff];
   return {
-    view: S.view, code: S.code, game: g, page: JSON.stringify([S.view, S.code, g, phase, !!S.me]),
+    me: !!S.me, view: S.view, code: S.code, game: g, page: JSON.stringify([S.view, S.code, g, phase, !!S.me]),
     players: ((d && d.players) || []).map(p => p.id),
     diceDone: dc.done || [], dicePhase: dc.phase,
     truthQ: t.phase === 'question' && t.q ? (t.q.id || t.q.text) : null,
@@ -94,6 +94,40 @@ function lobbyIn(root, opts = {}) {
     .from($$(root, '.games > *'), { opacity: 0, y: 26, duration: .45, stagger: .05 }, '-=.3')
     .from($$(root, '.foot, .install-guide-tip, .install-guide-short'), { opacity: 0, duration: .3 }, '-=.2');
   return tl;
+}
+
+// ---------- 个人中心：顶栏的小头像飞出来变成大头像，其余内容依次进场 ----------
+let meFromRect = null;
+function meFrom(el) { const r = el && el.getBoundingClientRect(); meFromRect = r && r.width ? r : null; }
+function meIn(root) {
+  const from = meFromRect; meFromRect = null;
+  const av = $1(root, '.me-head > i'), tl = gsap.timeline({ defaults: { ease: 'power3.out', clearProps: CLEAR } });
+  tl.from($$(root, '.topbar > *'), { opacity: 0, x: -14, duration: .3 }, 0);
+  if (av && from) {
+    const to = av.getBoundingClientRect();
+    tl.fromTo(av, { x: from.left + from.width / 2 - (to.left + to.width / 2), y: from.top + from.height / 2 - (to.top + to.height / 2), scale: from.width / to.width },
+      { x: 0, y: 0, scale: 1, duration: .6, ease: 'expo.inOut' }, 0)
+      .to(av, { scale: 1.12, duration: .12, yoyo: true, repeat: 1, ease: 'power1.out', clearProps: 'transform' }, .6);
+  } else if (av) tl.from(av, { scale: 0, duration: .5, ease: 'back.out(2.2)' }, 0);
+  tl.from($$(root, '.me-id, .me-head .chip'), { opacity: 0, x: 24, duration: .45, stagger: .06 }, .3);
+  const stats = $$(root, '.me-stats > div');
+  tl.from(stats, { opacity: 0, y: 22, scale: .9, duration: .45, stagger: .07, ease: 'back.out(1.8)' }, .45);
+  stats.forEach((s, i) => { const b = $1(s, 'b'); if (b) countUp(tl, b, .5 + i * .07, .7); });
+  tl.from($$(root, '.me-page > section > .me-cap'), { opacity: 0, x: -12, duration: .35, stagger: .08 }, .55);
+  const rows = $$(root, '.me-page .brow');
+  tl.from(rows, { opacity: 0, y: 24, duration: .4, stagger: .06 }, .6);
+  rows.forEach((r, i) => { const n = $1(r, '.bpts'); if (n) countUp(tl, n, .65 + i * .06, .6); });
+  tl.from($$(root, '.me-skins button'), { opacity: 0, scale: .6, rotation: -8, duration: .45, stagger: .04, ease: 'back.out(2.4)' }, .75)
+    .from($$(root, '.me-rows > *, .me-leave'), { opacity: 0, y: 14, duration: .35, stagger: .05 }, .9);
+}
+// 从个人中心返回：页面从左边滑回来，个人中心按钮弹一下
+function meOut(root) {
+  backIn(root);
+  gsap.from($$(root, '[data-act="me"]'), { scale: 1.25, duration: .45, ease: 'back.out(3)', clearProps: 'transform' });
+}
+// 回到上一页（大厅 / 游戏）：整页一起从左边快速滑回来
+function backIn(root) {
+  gsap.fromTo($$(root, 'main.screen'), { opacity: 0, x: -36 }, { opacity: 1, x: 0, duration: .3, ease: 'power3.out', clearProps: CLEAR });
 }
 
 // ---------- 胜负揭晓：从上面撒彩带 ----------
@@ -680,6 +714,9 @@ function special(p, c, root) {
   const sameGame = same && p.game === c.game;
   if (c.view === 'home') { homeIn(root); return true; }
   if (c.view === 'room' && !same && shouldDoor(c.code)) { roomDoor(root, c.code, c.game === null); return true; }
+  if (c.view === 'room' && same && c.me && !p.me) { meIn(root); return true; }
+  if (c.view === 'room' && same && !c.me && p.me) { meOut(root); return true; }
+  if (c.view === 'room' && same && c.game === null && p.game) { backIn(root); return true; }
   if (c.view === 'room' && c.game === null) { lobbyIn(root); return true; }
   if (c.view === 'room' && same && p.game === null && c.game && zoomFrom && Date.now() - zoomFrom.t < 5000) { cardZoom(root); return true; }
   // 开局不再倒数 3 2 1，直接进场
@@ -808,7 +845,7 @@ function scoreBubble(btn, delta) {
 function run(S, root) {
   const c = snap(S), p = prev;
   prev = c;
-  if (root) peopleWatch(root, !!p && p.view === 'room' && c.view === 'room' && p.code === c.code && p.game === null && c.game === null);
+  if (root) peopleWatch(root, !!p && p.view === 'room' && c.view === 'room' && p.code === c.code && p.game === null && c.game === null && !p.me && !c.me);
   if (root) startWatch(root, 'button[data-act$="-start"]', p && p.view === c.view && p.code === c.code && p.game === c.game);
   const hasModal = !!$1(root, '.modal-bg'), modalNew = hasModal && !prevModal;
   prevModal = hasModal;
@@ -903,6 +940,6 @@ function modal(el) {
 }
 
 drawFrom();
-window.LdcMotion = { captureFrom, skinSwap, scoreBubble, init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
+window.LdcMotion = { meFrom, captureFrom, skinSwap, scoreBubble, init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
   markGame, voteStamp, doorClose, doorOpen, warnRect, warnMove, warnSend, aimIn };
 })();

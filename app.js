@@ -1530,13 +1530,15 @@ async function handle(a, ds = {}, el) {
       case 'copy-link': toast(await copy(roomLink(S.code)) ? '链接已复制' : '复制不了，长按地址自己复制'); break;
       case 'share': S.sheet = { type: 'share' }; renderOverlay(); break;
       case 'me': {
+        const fromAv = el && el.querySelector('.player-profile-avatar');
+        if (window.LdcMotion && LdcMotion.meFrom) LdcMotion.meFrom(fromAv && fromAv.offsetWidth ? fromAv : el);
         const [r, u] = await Promise.all([A.scores(S.code, S.token).catch(() => null),
           !A.MOCK && Account.state.user ? Account.account('me').catch(() => null) : null]);
         S.meList = r && r.ok !== false ? r.players || [] : null;
         S.meRooms = A.MOCK ? r && r.rooms : u && u.ok && u.user ? u.user.rooms : Account.state.user && Account.state.user.rooms;
-        S.me = true; S.sig = ''; render(); window.scrollTo(0, 0); break;
+        S.me = true; render(); window.scrollTo(0, 0); break;
       }
-      case 'me-back': S.me = false; S.sig = ''; render(); break;
+      case 'me-back': S.me = false; render(); break;
       case 'scores': {
         const r = await A.scores(S.code, S.token);
         if (!r || r.ok === false) { toast(ERR[r && r.error] || ERR.scores_unavailable); break; }
