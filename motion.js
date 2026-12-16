@@ -136,6 +136,61 @@ function yellowCard(name, target) {
   return tl;
 }
 
+// ---------- 瞎掰王：大聪明点人 / 发警告牌（只在大聪明自己手机上） ----------
+let localWarn = null;   // 自己刚发出的那张：{ id, at }，用来让状态更新时不再重复播全屏黄牌
+function warnPick(root, id) {
+  if (!on()) return;
+  const chip = $1(root, `.wchip[data-pid="${CSS.escape(id)}"]`), top = $$(root, '.wdeck i').pop(), btn = $1(root, '.wbtn');
+  if (!chip) return;
+  // 选中的人：弹起来，黄色光圈往外扩散
+  gsap.from(chip, { scale: .88, duration: .45, ease: 'back.out(3)', clearProps: 'scale' });
+  gsap.fromTo(chip, { boxShadow: '0 0 0 0 rgba(255,210,90,.85)' }, { boxShadow: '0 0 0 12px rgba(255,210,90,0)', duration: .55, ease: 'power2.out', clearProps: 'boxShadow' });
+  // 牌堆最上面那张抬一下，朝选中的人歪过去
+  if (top) {
+    const a = top.getBoundingClientRect(), c = chip.getBoundingClientRect();
+    const lean = Math.max(-25, Math.min(25, (c.left + c.width / 2 - a.left - a.width / 2) / 8));
+    gsap.timeline().to(top, { y: -8, rotation: '+=' + lean, duration: .2, ease: 'power2.out' })
+      .to(top, { y: 0, rotation: '-=' + lean, duration: .35, ease: 'back.out(2)', clearProps: 'transform' });
+  }
+  if (btn) gsap.fromTo(btn, { scale: .96 }, { scale: 1, duration: .4, ease: 'back.out(3)', clearProps: 'scale' });
+}
+function warnSend(root, id) {
+  if (!on()) return;
+  const chip = $1(root, `.wchip[data-pid="${CSS.escape(id)}"]`), top = $$(root, '.wdeck i').pop();
+  if (!chip || !top) return;
+  const a = top.getBoundingClientRect(), c = chip.getBoundingClientRect();
+  const card = document.createElement('div');
+  card.className = 'fx-wfly';
+  fxLayer().appendChild(card);
+  gsap.set(card, { left: a.left + a.width / 2 - 15, top: a.top + a.height / 2 - 21, rotation: -8 });
+  gsap.set(top, { opacity: 0 });
+  const dx = c.left + c.width - 18 - (a.left + a.width / 2), dy = c.top + 4 - (a.top + a.height / 2);
+  const land = .55;
+  localWarn = { id, at: performance.now() + land * 1000 };
+  const tl = gsap.timeline({ onComplete: () => card.remove() });
+  // 先抬起来翻一圈，再划一道弧线拍到那个人身上
+  tl.to(card, { scale: 1.35, y: -16, duration: .16, ease: 'power2.out' })
+    .to(card, { x: dx, duration: land - .16, ease: 'power1.inOut' }, .16)
+    .to(card, { y: dy, duration: land - .16, ease: 'back.in(1.6)' }, .16)
+    .to(card, { rotation: 372, scale: .62, duration: land - .16, ease: 'power2.in' }, .16)
+    .add(() => {
+      const el = $1(root, `.wchip[data-pid="${CSS.escape(id)}"]`) || chip;
+      shake(el);
+      gsap.fromTo(el, { backgroundColor: 'rgba(255,210,90,.7)' }, { backgroundColor: 'rgba(255,210,90,0)', duration: .6, ease: 'power2.out', clearProps: 'backgroundColor' });
+      ring(el);
+    }, land)
+    .to(card, { scale: .5, opacity: 0, duration: .18 }, land);
+}
+// 落点一圈黄色冲击波
+function ring(el) {
+  const r = el.getBoundingClientRect(), o = document.createElement('div');
+  o.className = 'fx-wfly';
+  Object.assign(o.style, { background: 'none', borderRadius: '999px', borderWidth: '3px', boxShadow: 'none' });
+  fxLayer().appendChild(o);
+  gsap.set(o, { left: r.left, top: r.top, width: r.width, height: r.height });
+  gsap.fromTo(o, { scale: 1, opacity: .9 }, { scale: 1.25, opacity: 0, duration: .45, ease: 'power2.out', onComplete: () => o.remove() });
+}
+
 // ---------- 真心话大冒险：几张牌洗一下，再抽出最上面一张 ----------
 function shuffleDraw(card) {
   if (!card) return;
@@ -639,6 +694,12 @@ function incremental(p, c, root) {
   if (c.game === 'bluff' && c.warned.length > p.warned.length) {
     c.warned.filter(id => !p.warned.includes(id)).forEach(id => {
       const row = $1(root, `[data-pid="${CSS.escape(id)}"]`), tag = row && $1(row, '.wtag');
+      if (localWarn && localWarn.id === id) {   // 自己发的：牌已经飞过去了，到落点时把小黄牌贴上
+        const wait = Math.max(0, (localWarn.at - performance.now()) / 1000);
+        localWarn = null;
+        if (tag) gsap.fromTo(tag, { scale: 0, rotation: -40, opacity: 0 }, { scale: 1, rotation: 12, opacity: 1, delay: wait, duration: .4, ease: 'back.out(3)', clearProps: 'opacity,scale' });
+        return;
+      }
       if (tag) gsap.set(tag, { opacity: 0 });
       const tl = yellowCard(helpers.pname(id), tag || row);
       if (tag) tl.fromTo(tag, { scale: 0, rotation: -20, opacity: 1 }, { scale: 1, rotation: 0, duration: .35, ease: 'back.out(3)', clearProps: CLEAR }, .6);
@@ -803,5 +864,5 @@ function modal(el) {
 
 drawFrom();
 window.LdcMotion = { captureFrom, skinSwap, scoreBubble, init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
-  markGame, voteStamp, doorClose, doorOpen };
+  markGame, voteStamp, doorClose, doorOpen, warnPick, warnSend };
 })();

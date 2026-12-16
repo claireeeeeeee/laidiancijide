@@ -371,9 +371,29 @@ textarea.king-field{resize:vertical}
 .tip.warn{color:var(--a1);font-weight:700}
 .wtag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--a1);color:var(--on-a1);margin-left:6px;vertical-align:2px}
 .discussion-actions{margin-top:12px}
-.warning-roster .h-cap{margin:0}
-.warning-roster button.row{width:100%;text-align:left}
-.warning-roster button.row[aria-pressed="true"]{color:var(--a1);box-shadow:inset 0 -2px var(--a1)}
+/* 瞎掰王 · 警告牌（黄牌，三套皮肤都用同一种黄） */
+.wbox{--yc:#FFD25A;--yc-d:#E0A800;--yc-ink:#3a2a00;border-radius:var(--radius);padding:14px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
+.wbox-head{display:flex;align-items:center;gap:12px}
+.wdeck{position:relative;width:46px;height:50px;flex:none}
+.wdeck i{position:absolute;left:calc(6px + var(--i) * 5px);top:calc(4px - var(--i) * 2px);width:30px;height:42px;border-radius:5px;background:var(--yc);border:2px solid var(--yc-d);box-shadow:0 3px 8px #0003;transform:rotate(calc(-8deg + var(--i) * 9deg))}
+.wdeck i.empty{left:6px;top:4px;background:none;border:2px dashed var(--line);box-shadow:none;transform:rotate(-8deg)}
+.wbox-t b{display:block;font-family:var(--disp);font-weight:var(--disp-w);font-size:20px;line-height:1.2}
+.wbox-t small{font-size:13px;color:var(--muted)}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.wchip{position:relative;display:flex;align-items:center;gap:7px;min-width:0;padding:6px 10px 6px 6px;border-radius:999px;background:var(--surface-solid);border:1.5px solid var(--line);font-size:14px;color:var(--ink);text-align:left;transition:border-color .2s,background-color .2s,transform .2s}
+.wchip i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:700;flex:none}
+.wchip .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wchip[aria-pressed="true"]{border-color:var(--yc-d);background:color-mix(in srgb,var(--yc) 22%,var(--surface-solid));transform:translateY(-3px);box-shadow:0 6px 14px color-mix(in srgb,var(--yc-d) 30%,transparent)}
+.wchip[aria-pressed="true"] i{box-shadow:0 0 0 2px var(--surface-solid),0 0 0 4px var(--yc-d)}
+.wchip.is-off{opacity:.45}
+.wchip.is-warned{border-color:var(--yc-d)}
+.wchip .wtag{position:absolute;top:-9px;right:-4px;width:17px;height:23px;padding:0;margin:0;border-radius:3px;background:var(--yc);border:1.5px solid var(--yc-d);font-size:0;color:var(--yc-ink);transform:rotate(12deg);box-shadow:0 2px 5px #0003;display:grid;place-items:center}
+.wchip .wtag::after{content:"!";font-size:12px;font-weight:900}
+.btn.wbtn{background:var(--yc);color:var(--yc-ink);border:0;box-shadow:0 4px 0 var(--yc-d);display:flex;align-items:center;justify-content:center;gap:10px}
+.btn.wbtn i{width:14px;height:19px;border-radius:2px;background:#fff8;border:1.5px solid var(--yc-ink);transform:rotate(-10deg)}
+.btn.wbtn:disabled{background:var(--surface-solid);color:var(--muted);box-shadow:none;border:1.5px dashed var(--line);opacity:1}
+.btn.wbtn:disabled i{border-color:var(--muted);background:none}
+.fx-wfly{position:fixed;width:30px;height:42px;border-radius:5px;background:#FFD25A;border:2px solid #E0A800;box-shadow:0 10px 22px #0005;z-index:60;pointer-events:none}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .st.neg{color:var(--a1)}
 .frow{padding:12px 0;border-bottom:1px dashed var(--line)}

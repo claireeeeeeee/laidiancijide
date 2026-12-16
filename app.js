@@ -664,22 +664,26 @@ function bluffHTML() {
     const candidates = b.order || [], warned = b.warned || [];
     const canWarn = isSmart && b.warns_left > 0;
     if (!canWarn || !candidates.includes(S.bWarn) || warned.includes(S.bWarn)) S.bWarn = null;
+    const avOf = id => { const p = players().find(x => x.id === id); return `<i class="av${p ? p.seat % 3 : 0}">${esc([...pname(id)][0] || '?')}</i>`; };
     const rows = isSmart && (b.warns_left > 0 || warned.length) ? candidates.map(id => {
-      const info = `<span class="who">${esc(pname(id))}${warnTag(b, id)}</span>`;
+      const info = `${avOf(id)}<span class="nm">${esc(pname(id))}</span>${warned.includes(id) ? '<span class="wtag">警告</span>' : ''}`;
       return canWarn && !warned.includes(id)
-        ? `<button type="button" class="row" aria-pressed="${S.bWarn === id}" data-act="b-warn-pick" data-pid="${id}">${info}</button>`
-        : `<div class="row" data-pid="${id}">${info}</div>`;
+        ? `<button type="button" class="wchip" aria-pressed="${S.bWarn === id}" data-act="b-warn-pick" data-pid="${id}">${info}</button>`
+        : `<div class="wchip ${warned.includes(id) ? 'is-warned' : 'is-off'}" data-pid="${id}">${info}</div>`;
     }).join('') : '';
+    const left = Math.max(b.warns_left || 0, 0);
+    const deck = left ? Array.from({ length: left }, (_, i) => `<i style="--i:${i}"></i>`).join('') : '<i class="empty"></i>';
     return `
       ${isSmart ? rulesTop : ''}
       <div class="h-cap">${roundText(b)}</div>
       <h1 class="h-title disp">线下讨论</h1>
       ${bluffCard(b)}
       ${isSmart ? `<div class="stack discussion-actions">
-        ${rows ? `<section class="warning-roster stack" aria-label="警告牌">
-          <div class="h-cap">警告牌 · 剩余 ${b.warns_left} 张</div>
-          <div class="list">${rows}</div>
-          ${canWarn ? `<button class="btn b2" data-act="b-warn" ${!S.bWarn ? 'disabled' : ''}>${S.bWarn ? '给' + esc(pname(S.bWarn)) + '发警告牌' : '发警告牌'}</button>` : ''}
+        ${rows ? `<section class="wbox" aria-label="警告牌">
+          <div class="wbox-head"><div class="wdeck" aria-hidden="true">${deck}</div>
+            <div class="wbox-t"><b>警告牌</b><small>${left ? `还剩 ${left} 张` : '已发完'}</small></div></div>
+          <div class="wgrid">${rows}</div>
+          ${canWarn ? `<button class="btn wbtn" data-act="b-warn" ${!S.bWarn ? 'disabled' : ''}><i aria-hidden="true"></i>${S.bWarn ? '给' + esc(pname(S.bWarn)) + '发警告牌' : '发警告牌'}</button>` : ''}
         </section>` : ''}
         <button class="btn b1" data-act="b-discuss-done" ${b.warns_left > 0 ? 'disabled' : ''}>讨论结束，开始指认</button>
       </div>${links(true)}` : ''}`;
@@ -1509,8 +1513,14 @@ async function handle(a, ds = {}, el) {
       case 'b-rounds': await act('b_setup', { rounds: +ds.v }); break;
       case 'b-rules': S.bRules = S.bRules === false; S.sig = ''; render(); break;
       case 'b-rules-top': S.bRulesTop = !S.bRulesTop; S.sig = ''; render(); if (S.bRulesTop) window.scrollTo(0, 0); break;
-      case 'b-warn-pick': S.bWarn = S.bWarn === ds.pid ? null : ds.pid; S.sig = ''; render(); break;
-      case 'b-warn': if (S.bWarn) { await act('b_warn', { player: S.bWarn }); S.bWarn = null; } break;
+      case 'b-warn-pick': S.bWarn = S.bWarn === ds.pid ? null : ds.pid; S.sig = ''; render();
+        if (S.bWarn && window.LdcMotion && LdcMotion.warnPick) LdcMotion.warnPick(app, S.bWarn); break;
+      case 'b-warn': if (S.bWarn) {
+        const pid = S.bWarn;
+        if (window.LdcMotion && LdcMotion.warnSend) LdcMotion.warnSend(app, pid);
+        const r = await act('b_warn', { player: pid }); S.bWarn = null;
+        if (!r || r.ok === false) { S.sig = ''; render(); }
+      } break;
       case 'b-final': await act('b_final'); break;
       case 'b-again': await act('b_again'); break;
       case 'b-ready': await act('b_ready'); break;
