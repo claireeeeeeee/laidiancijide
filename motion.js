@@ -144,12 +144,12 @@ function backIn(root) {
 }
 
 // ---------- 胜负揭晓：从上面撒彩带 ----------
-function confetti(delay = 0) {
+function confetti(delay = 0, count = 0) {
   const el = document.createElement('div');
   el.className = 'fx-confetti';
   fxLayer().appendChild(el);
   const colors = ['--a1', '--a2', '--a3'].map(v => cssColor(v, 1)).concat(['#FFD25A', '#ffffff']);
-  const W = window.innerWidth, H = window.innerHeight, n = Math.round(Math.min(90, Math.max(50, W / 6)));
+  const W = window.innerWidth, H = window.innerHeight, n = count || Math.round(Math.min(90, Math.max(50, W / 6)));
   const tl = gsap.timeline({ delay, onComplete: () => { if (el.parentNode) el.parentNode.removeChild(el); } });
   for (let i = 0; i < n; i++) {
     const p = document.createElement('i');
@@ -160,6 +160,17 @@ function confetti(delay = 0) {
       { y: H + 40, x: (Math.random() - .5) * 160, rotation: '+=' + (360 + Math.random() * 540), rotationX: 720 * Math.random(),
         duration: 1.6 + Math.random() * 1.2, ease: 'power1.in' }, Math.random() * .5);
   }
+}
+
+// 赢了的人：结算页停着的时候彩带一直往下飘；离开结算页、或者输了就没有
+let rainTimer = null;
+function rain(root) {
+  if (rainTimer || !on() || !$1(root, '.myres.win')) return;
+  const W = window.innerWidth, n = Math.round(Math.min(18, Math.max(10, W / 30)));
+  rainTimer = setInterval(() => {
+    if (!document.querySelector('#app .myres.win')) { clearInterval(rainTimer); rainTimer = null; return; }
+    if (document.visibilityState === 'visible') confetti(0, n);
+  }, 900);
 }
 
 // ---------- 警告牌：一张黄牌飞到被警告的人身上 ----------
@@ -757,11 +768,11 @@ function special(p, c, root) {
     if (c.bPhase === 'final') { finalRank(root); return true; }
   }
   if (c.game === 'undercover' && sameGame) {
-    if (c.uPhase === 'result' && p.uPhase !== 'result') { resultStamp(root); confetti(.35); return true; }
+    if (c.uPhase === 'result' && p.uPhase !== 'result') { resultStamp(root); if ($1(root, '.myres.win')) confetti(.35); return true; }
     if (['discuss', 'vote'].includes(c.uPhase) && p.uRound !== c.uRound) { const card = $1(root, 'main.screen > .qcard'); enter(root, [card]); dealCard(card, .1); return true; }
   }
   if (c.game === 'werewolf' && sameGame) {
-    if (c.wPhase === 'result' && p.wPhase !== 'result') { resultStamp(root); confetti(.35); return true; }
+    if (c.wPhase === 'result' && p.wPhase !== 'result') { resultStamp(root); if ($1(root, '.myres.win')) confetti(.35); return true; }
     if (c.wGame !== p.wGame) { const card = $1(root, '.bluff-word-card'); enter(root, [card]); dealCard(card, .2); return true; }
   }
   return false;
@@ -868,6 +879,7 @@ function run(S, root) {
   const sameGame = same && p.game === c.game;
   if (!p || p.page !== c.page) { if (!special(p, c, root)) enter(root); if (p) mineIn($1(root, '.myres')); }
   else if (same) incremental(p, c, root);
+  rain(root);
   if (!same) return;
   if (c.invite && c.invite !== p.invite) gsap.from($$(root, '.ask.invite'), { opacity: 0, y: -36, scale: .96, duration: .5, ease: 'back.out(1.8)', clearProps: CLEAR });
   if (c.paused && !p.paused) {
