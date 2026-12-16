@@ -75,8 +75,15 @@ const truthInit = mode => ({ mode, phase: mode === 'dice' ? 'choose' : 'setup', 
 const pick = arr => arr.length ? arr[Math.floor(Math.random() * arr.length)] : null;
 const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const tDoers = t => t.mode === 'turns' && t.order.length ? [t.order[t.turn]] : t.mode === 'dice' ? (t.takers || []) : [];
+// 摇骰子并列最大时只让一个人出题：从第（轮数 % 人数）个赢家开始，第一个在线的人；都不在线就谁都可以（和数据库 _ldc_t_can 一致）
+function tChooser(t, online) {
+  const a = t.askers || [], n = a.length, r = +t.round || 0;
+  for (let k = 0; k < n; k++) { const id = a[(r + k) % n]; if (online.includes(id)) return id; }
+  return null;
+}
 function tCan(t, online, kind, me) {
-  const a = (kind === 'chooser' && t.mode === 'dice' ? t.askers : tDoers(t)).filter(x => online.includes(x));
+  if (kind === 'chooser' && t.mode === 'dice') { const c = tChooser(t, online); return !c || c === me; }
+  const a = tDoers(t).filter(x => online.includes(x));
   return a.length === 0 || a.includes(me);
 }
 function draw(db, st, type, cat, online) {

@@ -285,12 +285,19 @@ function diceHTML() {
 }
 // ---------- 真心话大冒险 ----------
 const tDoers = t => t.mode === 'turns' && t.order.length ? [t.order[t.turn]] : t.mode === 'dice' ? (t.takers || []) : [];
+// 摇骰子并列最大时只让一个人出题：从第（轮数 % 人数）个赢家开始，第一个在线的人；都不在线就谁都可以（和数据库 _ldc_t_can 一致）
+function tChooser(t) {
+  const on = onlineIds(), a = t.askers || [], n = a.length, r = +t.round || 0;
+  for (let k = 0; k < n; k++) { const id = a[(r + k) % n]; if (on.includes(id)) return id; }
+  return null;
+}
 function tCan(t, kind) {
+  if (kind === 'chooser' && t.mode === 'dice') { const c = tChooser(t); return !c || c === me(); }
   const on = onlineIds();
-  const a = (kind === 'chooser' && t.mode === 'dice' ? t.askers : tDoers(t)).filter(x => on.includes(x));
+  const a = tDoers(t).filter(x => on.includes(x));
   return a.length === 0 || a.includes(me());
 }
-const tActors = (t, kind) => (kind === 'chooser' && t.mode === 'dice' ? t.askers : tDoers(t));
+const tActors = (t, kind) => (kind === 'chooser' && t.mode === 'dice' ? (tChooser(t) ? [tChooser(t)] : t.askers) : tDoers(t));
 const typeName = id => (TTYPES.find(x => x.id === id) || {}).name || '';
 function truthHTML() {
   const t = st().truth || {}, my = me();
@@ -310,7 +317,7 @@ function truthHTML() {
     const doers = tDoers(t), choosers = tActors(t, 'chooser');
     const cap = t.mode === 'turns' ? `第 ${t.lap || 1} 圈` : t.mode === 'dice' ? `第 ${t.round} 轮骰子的惩罚` : '自由抽题';
     const title = t.mode === 'turns' ? `轮到${youOr(doers)}` : t.mode === 'dice' ? `${youOr(doers)}接受挑战` : '抽一题';
-    const who = t.mode === 'dice' ? `${youOr(choosers)}来选题` : '';
+    const who = t.mode === 'dice' ? `${(t.askers || []).length > 1 ? '并列最大，' : ''}${youOr(choosers)}来选题` : '';
     const cats = TCATS[S.tType] || [];
     return `
       <div class="h-cap">${cap}</div>
