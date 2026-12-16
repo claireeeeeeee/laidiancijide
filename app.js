@@ -819,7 +819,7 @@ function bluffHTML() {
     }).join('');
     return `
       <div class="h-cap">共 ${b.round} 轮</div>
-      <h1 class="h-title disp hl1">最终排名</h1>
+      <h1 class="h-title disp hl1"${outcomeSound('bluff', {}, b, my) === 'win' ? ' data-win' : ''}>最终排名</h1>
       <div class="list">${rows || '<p class="note">还没有分数</p>'}</div>
       <div class="push stack" style="margin-top:16px"><button class="btn b1" data-act="b-again">再来一局</button></div>`;
   }
@@ -827,7 +827,7 @@ function bluffHTML() {
 }
 
 // 结算页上的「你赢了 / 你输了」，没参加这局就不显示
-const mineHTML = (res, side) => res ? `<div class="myres ${res}"><b>${res === 'win' ? '你赢了' : '你输了'}</b><span>你是${side}</span></div>` : '';
+const mineHTML = (res, side) => res ? `<div class="myres ${res}"${res === 'win' ? ' data-win' : ''}><b>${res === 'win' ? '你赢了' : '你输了'}</b><span>你是${side}</span></div>` : '';
 function undercoverHTML() {
   const u = st().undercover || { phase: 'setup' };
   const online = inGameIds('undercover'), my = me();

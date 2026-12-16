@@ -162,13 +162,13 @@ function confetti(delay = 0, count = 0) {
   }
 }
 
-// 赢了的人：结算页停着的时候彩带一直往下飘；离开结算页、或者输了就没有
+// 赢了的人（谁是卧底、狼人杀、瞎掰王第一名）：结算页停着的时候彩带一直往下飘；离开结算页、或者输了就没有
 let rainTimer = null;
 function rain(root) {
-  if (rainTimer || !on() || !$1(root, '.myres.win')) return;
+  if (rainTimer || !on() || !$1(root, '[data-win]')) return;
   const W = window.innerWidth, n = Math.round(Math.min(18, Math.max(10, W / 30)));
   rainTimer = setInterval(() => {
-    if (!document.querySelector('#app .myres.win')) { clearInterval(rainTimer); rainTimer = null; return; }
+    if (!document.querySelector('#app [data-win]')) { clearInterval(rainTimer); rainTimer = null; return; }
     if (document.visibilityState === 'visible') confetti(0, n);
   }, 900);
 }
@@ -765,14 +765,14 @@ function special(p, c, root) {
       return true;
     }
     if (c.bPhase === 'reveal') { bluffReveal(root, c.bVoid, p.bScores); return true; }
-    if (c.bPhase === 'final') { finalRank(root); return true; }
+    if (c.bPhase === 'final') { finalRank(root); if ($1(root, '[data-win]')) confetti(.6); return true; }
   }
   if (c.game === 'undercover' && sameGame) {
-    if (c.uPhase === 'result' && p.uPhase !== 'result') { resultStamp(root); if ($1(root, '.myres.win')) confetti(.35); return true; }
+    if (c.uPhase === 'result' && p.uPhase !== 'result') { resultStamp(root); if ($1(root, '[data-win]')) confetti(.35); return true; }
     if (['discuss', 'vote'].includes(c.uPhase) && p.uRound !== c.uRound) { const card = $1(root, 'main.screen > .qcard'); enter(root, [card]); dealCard(card, .1); return true; }
   }
   if (c.game === 'werewolf' && sameGame) {
-    if (c.wPhase === 'result' && p.wPhase !== 'result') { resultStamp(root); if ($1(root, '.myres.win')) confetti(.35); return true; }
+    if (c.wPhase === 'result' && p.wPhase !== 'result') { resultStamp(root); if ($1(root, '[data-win]')) confetti(.35); return true; }
     if (c.wGame !== p.wGame) { const card = $1(root, '.bluff-word-card'); enter(root, [card]); dealCard(card, .2); return true; }
   }
   return false;
