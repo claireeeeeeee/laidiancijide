@@ -44,7 +44,6 @@ let timer, polling = false, busy = false, noticeTimer, livePointer = null, path 
 let skipTurn = null;
 let previewTimer, seq = 0, lastDraftSize = 0, previewBusy = false, selected = '', ballotKey = '';
 let history = null, replay = null, settingForm = false, networkLost = false, topicShown = false;
-let topics = [];
 
 async function rpc(fn,args) {
   if (mock && !localBackend) return {ok:false,error:'not_installed'};
@@ -86,8 +85,7 @@ function showDialog(html) {
 // 只能从房间大厅进来（身份和房间号都跟着大厅走），这里不再让人填昵称和房间号
 function renderLanding() {
   page.innerHTML = header(NAME) + '<p class="tip">大家轮流画一笔，只有一人不知道题目。你能从笔画里找出那位空白画家吗？</p>' +
-    `<div class="draw-form"><a class="btn b1" href="${esc($('#draw-back').href)}">回大厅</a></div>` +
-    (storage.get('ldc_admin') ? btn('topic-admin','管理绘画题库') : '');
+    `<div class="draw-form"><a class="btn b1" href="${esc($('#draw-back').href)}">回大厅</a></div>`;
   $('#draw-share').hidden = true;
   if (window.LdcDrawMotion) LdcDrawMotion.after(page, null);
 }
@@ -507,35 +505,6 @@ function punishment() {
   showDialog(`<h2>进入惩罚游戏</h2>${spin}<label>接受惩罚 <select id="draw-penalty">${options(targets,'suggested')}</select></label>
     ${btn('go-punishment','打开真心话大冒险','b1')}${btn('close','关闭')}`);
 }
-async function editTopics(action='list',form={},id=null) {
-  const key=storage.get('ldc_admin');
-  if (!key) return;
-  const out=await rpc('ldc_draw_topic_admin',{p_key:key,p_action:action,p_id:id,p_word:form.word||null,
-    p_category:form.category||null,p_difficulty:form.difficulty||null});
-  if (!out.ok) return notify(out.error);
-  topics=out.topics || [];
-  topicEditor();
-}
-function topicEditor(id) {
-  const item=topics.find(t=>String(t.id)===id);
-  showDialog(`<h2>绘画题库</h2><form id="draw-topic-editor" class="draw-form">
-    <input type="hidden" name="id" value="${item?.id||''}">
-    <label>题目<input name="word" required maxlength="24" value="${esc(item?.word)}"></label>
-    <div class="draw-grid">${select('category','分类',BANKS.map(x=>[x,x]),item?.category)}
-      ${select('difficulty','难度',DIFFICULTIES.slice(1),item?.difficulty)}</div>
-    <button class="btn b1">${item?'保存编辑':'添加题目'}</button>
-  </form>
-  <details class="draw-history" ${item?'':'open'}><summary>已有题目</summary><div class="list">
-    ${topics.map(t=>`<div class="row"><button class="link" data-draw="edit-topic" data-id="${t.id}">${esc(t.word)}</button>
-      ${t.active?`<button class="link" data-draw="disable-topic" data-id="${t.id}">停用</button>`:'<span class="st">已停用</span>'}</div>`).join('')}
-  </div></details>${btn('close','关闭')}`);
-}
-modal.addEventListener('submit',async event=>{
-  if (event.target.id!=='draw-topic-editor') return;
-  event.preventDefault();
-  const form=Object.fromEntries(new FormData(event.target));
-  await editTopics('save',form,form.id?Number(form.id):null);
-});
 async function create(name) {
   const out=await api('create');
   if (!out.ok) return notify(out.error);
@@ -574,9 +543,6 @@ document.addEventListener('click',async event=>{
       break;
     }
     case 'settings': settingForm=!settingForm; render(true); break;
-    case 'topic-admin': await editTopics(); break;
-    case 'edit-topic': topicEditor(button.dataset.id); break;
-    case 'disable-topic': await editTopics('disable',{},Number(button.dataset.id)); break;
     case 'copy-share':
       try { await navigator.clipboard.writeText(modal.querySelector('.url').textContent); notify('已复制链接。',true); }
       catch { notify('请长按房间链接复制。',true); }

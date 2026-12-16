@@ -75,8 +75,40 @@ function loginHTML() {
     <label>你的昵称<input name="nickname" maxlength="12" required autocomplete="nickname" placeholder="输入昵称"></label>
     ${submit('进入游戏')}</form>`;
 }
+// 后台 · 绘画题库（「有内鬼，继续画！」用的题目）
+const drawBanks=['日常用品','动物','食物','交通工具','自然','场景','职业','抽象概念','搞怪题目'];
+const drawLevels=[['easy','简单'],['normal','普通'],['hard','困难']];
+let drawTopics=null, drawEdit=null;
+async function topicRequest(action,form={},id=null) {
+  const cfg=window.LDC_CONFIG||{};
+  let out;
+  try {
+    const res=await fetch(cfg.supabaseUrl+'/rest/v1/rpc/ldc_draw_topic_admin',{method:'POST',
+      headers:{'Content-Type':'application/json',apikey:cfg.supabaseAnonKey,Authorization:'Bearer '+cfg.supabaseAnonKey},
+      body:JSON.stringify({p_key:adminKey,p_action:action,p_id:id,p_word:form.word||null,p_category:form.category||null,p_difficulty:form.difficulty||null})});
+    out=res.ok?await res.json():{ok:false,error:'server'};
+  } catch { out={ok:false,error:'network'}; }
+  if (!out.ok) { if (out.error==='forbidden') { adminKey=''; drawTopics=null; render(); } return notify(out.error==='bad_settings'?'请检查题目、分类和难度。':out.error); }
+  drawTopics=out.topics||[]; drawEdit=null; render();
+  if (action==='save') notify('已保存。');
+}
+function drawTopicsHTML() {
+  const item=drawEdit?drawTopics.find(t=>String(t.id)===drawEdit):null;
+  const live=drawTopics.filter(t=>t.active), off=drawTopics.filter(t=>!t.active);
+  return title('绘画题库')+`<form id="draw-topic" class="qcard">
+    <input type="hidden" name="topic_id" value="${item?.id||''}">
+    <label>题目<input name="word" required maxlength="24" value="${esc(item?.word)}"></label>
+    <div class="account-grid"><label>分类<select name="category">${selectOpts(drawBanks.map(x=>[x,x]),item?.category)}</select></label>
+      <label>难度<select name="difficulty">${selectOpts(drawLevels,item?.difficulty||'normal')}</select></label></div>
+    ${submit(item?'保存编辑':'添加题目')}${item?button('topic-cancel','取消编辑'):''}</form>
+    <p class="note">启用 ${live.length} 题${off.length?` · 已停用 ${off.length} 题`:''}</p>
+    <div class="list">${live.map(t=>`<div class="row"><button class="link who" type="button" data-account="topic-edit" data-id="${t.id}">${esc(t.word)}</button>
+      <span class="note">${esc(t.category)}</span><button class="link" type="button" data-account="topic-off" data-id="${t.id}">停用</button></div>`).join('')}</div>
+    ${button('topic-back','返回账号管理')}`;
+}
 function adminHTML() {
   if (!adminKey) return title('账号管理')+`<form id="admin-login" class="qcard"><label>管理员密钥<input name="key" type="password" required></label>${submit('进入后台')}</form>`;
+  if (drawTopics !== null) return drawTopicsHTML();
   if (selected) {
     const u=selected.user;
     return title('玩家资料')+identity(u)+`<p class="note">用户 ID ${esc(u.id)}</p>
@@ -92,6 +124,7 @@ function adminHTML() {
     `<form id="search" class="qcard"><label>昵称或曾用昵称<input name="query" value="${esc(query)}"></label>${submit('查询玩家')}</form>
     ${results?'<div class="list">'+(results.length?results.map(u=>`<button class="row" data-account="admin-user" data-user="${u.id}">
     <span class="who">${esc(u.nickname)}</span><span>${u.balance} 分 · ${u.games} 局</span></button>`).join(''):'<p class="note">没有匹配的用户。</p>')+'</div>':''}
+    ${button('topic-list','绘画题库')}
     ${button('admin-exit','退出后台')}`;
 }
 let shownView=null, renamedFrom=null;
@@ -177,6 +210,7 @@ page.addEventListener('submit',event=>{
         renamedFrom=old; await readProfile(); break;
       }
       case 'ledger-filter': filters=values; await readLedger(); break;
+      case 'draw-topic': await topicRequest('save',values,values.topic_id?Number(values.topic_id):null); break;
       case 'admin-login':
         adminKey=values.key; await adminRequest('search',{query},out=>{ results=out.users; }); break;
       case 'search':
@@ -210,7 +244,12 @@ page.addEventListener('click',event=>{
           out.ledger.items=selected.ledger.items.concat(out.ledger.items); selected=out;
         }); break;
       case 'admin-back': selected=null; render(); break;
-      case 'admin-exit': adminKey=''; results=null; selected=null; query=''; render(); break;
+      case 'admin-exit': adminKey=''; results=null; selected=null; query=''; drawTopics=null; render(); break;
+      case 'topic-list': await topicRequest('list'); break;
+      case 'topic-edit': drawEdit=el.dataset.id; render(); window.scrollTo(0,0); break;
+      case 'topic-cancel': drawEdit=null; render(); break;
+      case 'topic-off': await topicRequest('disable',{},Number(el.dataset.id)); break;
+      case 'topic-back': drawTopics=null; drawEdit=null; render(); break;
     }
   });
 });
