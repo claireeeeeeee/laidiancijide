@@ -927,7 +927,36 @@ function werewolfHTML() {
     <div class="push stack">${body}${reset}</div>`;
 }
 
+// ---------- 个人中心（房间里的单独一页） ----------
+function meHTML() {
+  const my = players().find(p => p.id === me()) || { name: '', seat: 0 }, list = S.meList, mine = (list || []).find(p => p.me);
+  const acct = !A.MOCK && Account.state.user ? `<a class="link" href="${esc(Account.pageURL())}">积分记录 ›</a>` : '';
+  const cur = document.documentElement.dataset.skin;
+  const row = (act, label, val) => `<button class="me-row" data-act="${act}"><span>${label}</span><em>${val}</em></button>`;
+  return `
+  <div class="topbar"><button class="icon-btn" data-act="me-back">‹ ${myGame() ? '返回' : '大厅'}</button><div class="grow"></div></div>
+  ${S.offline ? '<div class="offline-bar">网络断了，正在重连…</div>' : ''}
+  ${inviteHTML()}
+  <main class="screen me-page">
+    <div class="me-head"><i class="av${my.seat % 3}" aria-hidden="true">${esc([...my.name][0] || '?')}</i>
+      <div class="me-id"><h1 class="disp">${esc(my.name)}</h1></div>
+      <button class="chip" data-act="rename">改名字</button></div>
+    ${mine || S.meRooms != null ? `<div class="me-stats">${mine ? `<div><b>${String(mine.balance).replace('-', '−')}</b><span>总积分</span></div><div><b>${pts(mine.room_points || 0)}</b><span>本房间</span></div>` : ''}${
+      S.meRooms != null ? `<div><b>${S.meRooms}</b><span>进过的房间</span></div>` : ''}</div>` : ''}
+    <section><div class="me-cap"><span>排名</span>${acct}</div>${list ? boardHTML(list) : `<p class="note">${ERR.scores_unavailable}</p>`}</section>
+    <section><div class="me-cap"><span>皮肤</span></div>
+      <div class="me-skins">${SKINS.map(([k, n]) => `<button data-act="set-skin" data-skin="${k}" aria-pressed="${k === cur}"><i style="background:${SKIN_META[k][1]}"></i>${n}</button>`).join('')}</div></section>
+    <section><div class="me-cap"><span>设置</span></div>
+      <div class="me-rows">${row('sound-toggle', '音效', sound.enabled ? '开' : '关')}
+        ${window.LdcPush && LdcPush.visible() ? row('push-toggle', '消息通知', S.pushOn ? '开' : '关') : ''}
+        ${window.LdcI18n ? `<button class="me-row" data-lang-switch data-i18n-skip><span>语言 · Language</span><em>${LdcI18n.switchLabel()}</em></button>` : ''}</div></section>
+    <div class="push"></div>
+    <button class="btn b3 me-leave" data-act="leave">离开房间</button>
+  </main>`;
+}
+
 function roomHTML() {
+  if (S.me) return meHTML();
   const s = st();
   const g = myGame(), inGame = !!g;
   const pausedHere = !!s.paused && s.paused_game === g && inGame;
@@ -941,7 +970,7 @@ function roomHTML() {
     <div class="grow"></div>
     ${canPause ? '<button class="icon-btn" data-act="pause">暂停</button>' : ''}
     ${inGame ? '<button class="icon-btn" data-act="share">邀请</button>' : ''}
-    ${meBtn()}${skinBtn()}
+    ${meBtn()}
   </div>
   ${S.offline ? '<div class="offline-bar">网络断了，正在重连…</div>' : ''}
   ${inviteHTML()}
@@ -982,15 +1011,6 @@ function sheetHTML() {
       <div class="row2"><button class="btn b3" data-act="close">取消</button><button class="btn b1" data-act="rename-save">保存</button></div>`;
   } else if (sh.type === 'scores') {
     inner = `<h2>积分榜</h2>${boardHTML(sh.list)}<button class="btn b3" data-act="close">关闭</button>`;
-  } else if (sh.type === 'me') {
-    const my = players().find(p => p.id === me()) || { name: '', seat: 0 }, mine = (sh.list || []).find(p => p.me);
-    const acct = !A.MOCK && Account.state.user ? `<a class="link me-acct" href="${esc(Account.pageURL())}">积分记录 ›</a>` : '';
-    inner = `<div class="me-head"><i class="av${my.seat % 3}" aria-hidden="true">${esc([...my.name][0] || '?')}</i>
-      <div class="me-id"><h2>${esc(my.name)}</h2>${mine ? `<small>积分 <b>${mine.balance}</b>${mine.room_points ? ` · 本房间 ${pts(mine.room_points)}` : ''}</small>` : ''}</div>
-      <button class="chip" data-act="rename">改名字</button></div>
-      <div class="me-cap"><span>排名</span>${acct}</div>
-      ${sh.list ? boardHTML(sh.list) : `<p>${ERR.scores_unavailable}</p>`}
-      <div class="row2"><button class="btn b3 me-leave" data-act="leave">离开房间</button><button class="btn b1" data-act="close">关闭</button></div>`;
   } else if (sh.type === 'leave') {
     inner = `<h2>离开房间？</h2><p>用这台手机再打开链接，会回到原来的身份。</p>
       <div class="row2"><button class="btn b3" data-act="close">取消</button><button class="btn b1" data-act="leave-yes">离开</button></div>`;
@@ -1236,7 +1256,7 @@ function tick() {
 // ---------- 页面跳转 ----------
 function goHome(err) {
   sound.setNight(false);
-  stopRoom(); S.view = 'home'; S.drawPenalty = null; S.code = null; S.data = null; S.sig = ''; S.sheet = null;
+  stopRoom(); S.me = false; S.view = 'home'; S.drawPenalty = null; S.code = null; S.data = null; S.sig = ''; S.sheet = null;
   const u = new URL(location.href); u.searchParams.delete('r'); history.replaceState(null, '', u);
   render();
   if (err) { const e = $('#homeErr'); if (e) e.textContent = err; }
@@ -1465,7 +1485,7 @@ async function handle(a, ds = {}, el) {
           if (r && r.ok) { S.pushOn = true; toast('已开启消息通知'); }
           else toast({ home: '先添加到手机桌面，再从桌面打开', denied: '通知被关掉了，去系统设置里打开', unsupported: '这个浏览器不支持通知' }[r && r.error] || '暂时开不了通知');
         }
-        renderOverlay(); overlay.querySelector('[data-act="push-toggle"]')?.focus();
+        renderOverlay(); if (S.me) render(); overlay.querySelector('[data-act="push-toggle"]')?.focus();
         break;
       }
       case 'push-invite': {
@@ -1476,12 +1496,12 @@ async function handle(a, ds = {}, el) {
       }
       case 'sound-toggle': {
         sound.toggle();
-        renderOverlay();
+        renderOverlay(); if (S.me) render();
         overlay.querySelector('[data-act="sound-toggle"]')?.focus();
         break;
       }
       case 'set-skin': {
-        const swap = () => { setSkin(ds.skin); S.menu = false; renderOverlay(); };
+        const swap = () => { setSkin(ds.skin); S.menu = false; renderOverlay(); if (S.me) render(); };
         if (window.LdcMotion && LdcMotion.skinSwap) LdcMotion.skinSwap(el, swap); else swap();
         break;
       }
@@ -1510,9 +1530,13 @@ async function handle(a, ds = {}, el) {
       case 'copy-link': toast(await copy(roomLink(S.code)) ? '链接已复制' : '复制不了，长按地址自己复制'); break;
       case 'share': S.sheet = { type: 'share' }; renderOverlay(); break;
       case 'me': {
-        const r = await A.scores(S.code, S.token).catch(() => null);
-        S.sheet = { type: 'me', list: r && r.ok !== false ? r.players || [] : null }; renderOverlay(); break;
+        const [r, u] = await Promise.all([A.scores(S.code, S.token).catch(() => null),
+          !A.MOCK && Account.state.user ? Account.account('me').catch(() => null) : null]);
+        S.meList = r && r.ok !== false ? r.players || [] : null;
+        S.meRooms = A.MOCK ? r && r.rooms : u && u.ok && u.user ? u.user.rooms : Account.state.user && Account.state.user.rooms;
+        S.me = true; S.sig = ''; render(); window.scrollTo(0, 0); break;
       }
+      case 'me-back': S.me = false; S.sig = ''; render(); break;
       case 'scores': {
         const r = await A.scores(S.code, S.token);
         if (!r || r.ok === false) { toast(ERR[r && r.error] || ERR.scores_unavailable); break; }

@@ -289,7 +289,7 @@ window.LdcI18n && LdcI18n.add({
   '指认与揭晓。': 'Guess and reveal. ',
   '讨论结束且警告牌全部发出后，大聪明有一次机会指认老实人。确认后立即揭晓身份并结算本轮积分。': 'After the discussion and once all warning cards are out, the Smartypants gets one guess. Roles and points are revealed right away.',
   '讨论期间，大聪明可以随时向任意候选玩家发出警告牌。同一轮内，每位玩家最多收到一张。警告牌按本轮人数分配，须在指认前全部发出，分数在本轮结束后结算。': 'During the discussion, the Smartypants can warn any candidate. Each player gets at most one per round. The number of cards depends on player count; all must be used before guessing. Points are settled at the end of the round.',
-  '本轮人数': 'Players', '3–4 人': '3–4', '3–8 人': '3–8', '排名': 'Ranking', '积分记录 ›': 'Points history ›', '5–8 人': '5–8', '9–16 人': '9–16', '0 张': '0', '1 张': '1', '2 张': '2',
+  '本轮人数': 'Players', '3–4 人': '3–4', '3–8 人': '3–8', '排名': 'Ranking', '总积分': 'Total points', '进过的房间': 'Rooms joined', '皮肤': 'Skin', '‹ 返回': '‹ Back', '积分记录 ›': 'Points history ›', '5–8 人': '5–8', '9–16 人': '9–16', '0 张': '0', '1 张': '1', '2 张': '2',
   '积分': 'Points', '本轮结果': 'Result', '指认正确（3–6 人）': 'Correct guess (3–6 players)', '指认正确（7–16 人）': 'Correct guess (7–16 players)',
   '指认错误': 'Wrong guess', '被指认者 +1': 'Wrongly picked +1', '被警告者 −1': 'Warned −1',
   '同一轮的加减分可以叠加，积分可以为负。作废轮不计分。游戏结束后按总分排名，同分并列。': "Points stack within a round and can go negative. Voided rounds don't count. Final ranking is by total; ties share a place.",

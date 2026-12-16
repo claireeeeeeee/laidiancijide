@@ -60,7 +60,7 @@ function snap(S) {
   else if (g === 'undercover') phase = [u.phase, u.round, u.runoff];
   else if (g === 'werewolf') phase = [w.phase, w.game_no, w.night_no, w.step, w.runoff];
   return {
-    view: S.view, code: S.code, game: g, page: JSON.stringify([S.view, S.code, g, phase]),
+    view: S.view, code: S.code, game: g, page: JSON.stringify([S.view, S.code, g, phase, !!S.me]),
     players: ((d && d.players) || []).map(p => p.id),
     diceDone: dc.done || [], dicePhase: dc.phase,
     truthQ: t.phase === 'question' && t.q ? (t.q.id || t.q.text) : null,
@@ -856,7 +856,7 @@ function overlayRun(S, el) {
   if (sheet && sheet !== p.sheet) {
     gsap.from($$(el, '.sheet-bg'), { opacity: 0, duration: .25, clearProps: 'opacity' });
     gsap.from($$(el, '.sheet'), { yPercent: 100, duration: .4, ease: 'power3.out', clearProps: 'transform' });
-    if (sheet === 'scores' || sheet === 'me') boardIn(el);
+    if (sheet === 'scores') boardIn(el);
   }
   if (menu && !p.menu) gsap.from($$(el, '.menu'), { opacity: 0, scale: .9, y: -8, transformOrigin: 'top right', duration: .25, ease: 'back.out(2)', clearProps: CLEAR });
 }

@@ -1075,7 +1075,9 @@ const mock = {
     const players = roomPlayers(db, room).filter(p => !p.alias_of && !p.left_at)
       .map(p => ({ name: p.nickname, me: p.id === me, balance: sc[p.id] || 0, room_points: sc[p.id] || 0 }))
       .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
-    return { ok: true, players };
+    // 模拟「进过几个房间」：同名的人进过的不同房间
+    const rooms = new Set(db.players.filter(p => p.nickname === caller.nickname || (caller.alias_of && p.id === caller.alias_of)).map(p => p.room_id)).size;
+    return { ok: true, players, rooms };
   },
   async leave(code, token) {
     await sleep(60);
