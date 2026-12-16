@@ -101,7 +101,7 @@ let meFromRect = null;
 function meFrom(el) { const r = el && el.getBoundingClientRect(); meFromRect = r && r.width ? r : null; }
 function meIn(root) {
   const from = meFromRect; meFromRect = null;
-  const av = $1(root, '.me-head > i'), tl = gsap.timeline({ defaults: { ease: 'power3.out', clearProps: CLEAR } });
+  const av = $1(root, '.me-av > i'), tl = gsap.timeline({ defaults: { ease: 'power3.out', clearProps: CLEAR } });
   tl.from($$(root, '.topbar > *'), { opacity: 0, x: -14, duration: .3 }, 0);
   if (av && from) {
     const to = av.getBoundingClientRect();
@@ -109,16 +109,19 @@ function meIn(root) {
       { x: 0, y: 0, scale: 1, duration: .6, ease: 'expo.inOut' }, 0)
       .to(av, { scale: 1.12, duration: .12, yoyo: true, repeat: 1, ease: 'power1.out', clearProps: 'transform' }, .6);
   } else if (av) tl.from(av, { scale: 0, duration: .5, ease: 'back.out(2.2)' }, 0);
-  tl.from($$(root, '.me-id, .me-head .chip'), { opacity: 0, x: 24, duration: .45, stagger: .06 }, .3);
+  tl.from($$(root, '.me-id h1, .me-head .chip, .me-av > span'), { opacity: 0, x: 24, duration: .45, stagger: .06 }, .3);
   const stats = $$(root, '.me-stats > div');
   tl.from(stats, { opacity: 0, y: 22, scale: .9, duration: .45, stagger: .07, ease: 'back.out(1.8)' }, .45);
   stats.forEach((s, i) => { const b = $1(s, 'b'); if (b) countUp(tl, b, .5 + i * .07, .7); });
   tl.from($$(root, '.me-page > section > .me-cap'), { opacity: 0, x: -12, duration: .35, stagger: .08 }, .55);
-  const rows = $$(root, '.me-page .brow');
-  tl.from(rows, { opacity: 0, y: 24, duration: .4, stagger: .06 }, .6);
-  rows.forEach((r, i) => { const n = $1(r, '.bpts'); if (n) countUp(tl, n, .65 + i * .06, .6); });
-  tl.from($$(root, '.me-skins button'), { opacity: 0, scale: .6, rotation: -8, duration: .45, stagger: .04, ease: 'back.out(2.4)' }, .75)
-    .from($$(root, '.me-rows > *, .me-leave'), { opacity: 0, y: 14, duration: .35, stagger: .05 }, .9);
+  const end = Math.min(podiumIn(tl, $1(root, '.me-page .board'), .55), 1);
+  tl.from($$(root, '.me-skins button'), { opacity: 0, scale: .6, rotation: -8, duration: .45, stagger: .04, ease: 'back.out(2.4)' }, end)
+    .from($$(root, '.me-rows > *, .me-leave'), { opacity: 0, y: 14, duration: .35, stagger: .05 }, end + .15);
+}
+// 换了头像：翻一圈换上新的
+function avSwap(el) {
+  if (!on() || !el) return;
+  gsap.fromTo(el, { rotationY: -180, scale: .7 }, { rotationY: 0, scale: 1, duration: .6, ease: 'back.out(1.8)', transformPerspective: 400, clearProps: 'transform' });
 }
 // 从个人中心返回：页面从左边滑回来，个人中心按钮弹一下
 function meOut(root) {
@@ -897,18 +900,29 @@ function overlayRun(S, el) {
   }
   if (menu && !p.menu) gsap.from($$(el, '.menu'), { opacity: 0, scale: .9, y: -8, transformOrigin: 'top right', duration: .25, ease: 'back.out(2)', clearProps: CLEAR });
 }
-function boardIn(el) {
-  const rows = $$(el, '.brow').reverse(), tl = gsap.timeline({ delay: .3 });
-  const gap = Math.min(.18, 1.4 / Math.max(rows.length, 1));
-  gsap.set(rows, { opacity: 0 });
-  rows.forEach((r, i) => {
-    const top = r.classList.contains('top'), at = i * gap + (top && i === rows.length - 1 ? .2 : 0);
-    tl.fromTo(r, { opacity: 0, y: 26, scale: top ? .9 : 1 }, { opacity: 1, y: 0, scale: 1, duration: .4, ease: top ? 'back.out(2)' : 'power3.out', clearProps: CLEAR }, at)
-      .from($1(r, '.brank'), { scale: 0, rotation: top ? -180 : 0, duration: .35, ease: 'back.out(2.5)', clearProps: 'transform' }, at + .1);
-    const n = $1(r, '.bpts'); if (n) countUp(tl, n, at + .1, .6);
-  });
-  const first = rows.filter(r => r.classList.contains('top'));
-  if (first.length) tl.fromTo(first, { boxShadow: `0 0 0 0 ${cssColor('--a3', 0)}` }, { boxShadow: `0 0 22px 2px ${cssColor('--a3', .5)}`, duration: .45, yoyo: true, repeat: 1, clearProps: 'boxShadow' });
+function boardIn(el) { podiumIn(gsap.timeline({ delay: .3 }), $1(el, '.board'), 0); }
+// 领奖台：台阶按 3、2、1 从下往上长出来，人落到台上，冠军最后、皇冠盖上去；其余名次一行行升上来。返回大概结束的时间
+function podiumIn(tl, board, at) {
+  if (!board) return at;
+  const pods = $$(board, '.pod');
+  let t = at;
+  [3, 2, 1].forEach(r => pods.filter(p => p.dataset.rank === String(r)).forEach(p => {
+    const one = r === 1;
+    tl.from($1(p, '.pstep'), { scaleY: 0, duration: one ? .5 : .4, ease: one ? 'back.out(1.6)' : 'power3.out', clearProps: 'transform' }, t)
+      .from($1(p, '.pstep span'), { opacity: 0, y: 10, duration: .25, clearProps: CLEAR }, t + .25)
+      .from($1(p, ':scope > i'), { opacity: 0, y: -60, scale: one ? 1.5 : 1.2, duration: .5, ease: 'bounce.out', clearProps: CLEAR }, t + .2)
+      .from($$(p, '.pname, .bpts'), { opacity: 0, y: 8, duration: .3, stagger: .05, clearProps: CLEAR }, t + .35);
+    const n = $1(p, '.bpts'); if (n) countUp(tl, n, t + .35, .6);
+    const c = $1(p, '.crown');
+    if (c) tl.from(c, { opacity: 0, y: -40, rotation: -60, scale: 2, duration: .45, ease: 'back.out(2.5)', clearProps: 'opacity' }, t + .65)
+      .fromTo(p, { filter: `drop-shadow(0 0 0 ${cssColor('--a3', 0)})` }, { filter: `drop-shadow(0 0 14px ${cssColor('--a3', .6)})`, duration: .4, yoyo: true, repeat: 1, clearProps: 'filter' }, t + .9);
+    t += one ? .3 : .18;
+  }));
+  t += .35;
+  const rows = $$(board, '.brow');
+  tl.from(rows, { opacity: 0, y: 24, duration: .4, stagger: .06, ease: 'power3.out', clearProps: CLEAR }, t);
+  rows.forEach((r, i) => { const n = $1(r, '.bpts'); if (n) countUp(tl, n, t + .05 + i * .06, .6); });
+  return t;
 }
 // 换主题：新配色从点的位置圆形扩散到整页（浏览器不支持就直接换）
 let skinVT = null;
@@ -940,6 +954,6 @@ function modal(el) {
 }
 
 drawFrom();
-window.LdcMotion = { meFrom, captureFrom, skinSwap, scoreBubble, init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
+window.LdcMotion = { meFrom, avSwap, captureFrom, skinSwap, scoreBubble, init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
   markGame, voteStamp, doorClose, doorOpen, warnRect, warnMove, warnSend, aimIn };
 })();

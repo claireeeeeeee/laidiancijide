@@ -36,7 +36,10 @@ const real = {
   join: code => window.LdcAccount.scoped('room',code,'join'),
   act: (code, token, action, args) => window.LdcAccount.scoped('room',code,'act',{action,args:args||{}}),
   leave: code => window.LdcAccount.scoped('room',code,'leave'),
-  scores: code => window.LdcAccount.scoped('room',code,'scores')
+  scores: code => window.LdcAccount.scoped('room',code,'scores'),
+  // 头像存在全站账号上（跟着名字走）
+  avatars: code => rpc('ldc_account_avatar', { p_token: localStorage.getItem('ldc_site_session'), p_action: 'room', p_args: { code } }),
+  setAvatar: (code, token, avatar) => rpc('ldc_account_avatar', { p_token: localStorage.getItem('ldc_site_session'), p_action: 'set', p_args: { avatar } })
 };
 
 // ---------- 模拟数据库（规则对照 supabase_setup.sql） ----------
@@ -1064,6 +1067,24 @@ const mock = {
     if (roomPlayers(db, room).some(other => !other.alias_of && other.id !== p.id && other.nickname === n)) return { ok: false, error: 'name_taken' };
     p.nickname = n; p.last_seen = Date.now(); room.version++; save(db);
     return view(db, room, p.id);
+  },
+  // 模拟头像：按名字存
+  async avatars(code, token) {
+    await sleep(30);
+    const db = load(), room = db.rooms[code]; if (!room) return { ok: false, error: 'not_found' };
+    const names = new Set(roomPlayers(db, room).map(p => p.nickname)), out = {};
+    Object.entries(db.avatars || {}).forEach(([n, a]) => { if (names.has(n)) out[n] = a; });
+    return { ok: true, avatars: out };
+  },
+  async setAvatar(code, token, avatar) {
+    await sleep(60);
+    const db = load(), room = db.rooms[code]; if (!room) return { ok: false, error: 'not_found' };
+    const p = playerByToken(db, room, token);
+    if (!p || p.left_at) return { ok: false, error: 'not_member' };
+    const n = p.alias_of ? (db.players.find(x => x.id === p.alias_of) || p).nickname : p.nickname;
+    db.avatars = db.avatars || {};
+    if (avatar) db.avatars[n] = avatar; else delete db.avatars[n];
+    save(db); return { ok: true, avatar };
   },
   // 模拟积分榜：全站积分用瞎掰王总分代替
   async scores(code, token) {

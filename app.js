@@ -70,7 +70,7 @@ const S = {
   view: 'home', code: null, token: null, data: null, sig: '', offset: 0, lastNotice: null,
   tType: 'truth', tCat: '',
   kingPlayer: 'random', kingDraft: { key: null, text: '', numbers: [] },
-  rolling: false, landed: false, menu: false, sheet: null, offline: false, flicked: false, motion: null
+  rolling: false, landed: false, menu: false, sheet: null, offline: false, flicked: false, motion: null, avatars: {}
 };
 let unsub = null, pollTimer = null, tickTimer = null, inflight = false, bumpTimer = null;
 
@@ -134,19 +134,70 @@ function setSkin(k) {
 const skinBtn = () => `<button class="icon-btn round" data-act="skin" aria-label="皮肤和音效设置" aria-haspopup="true"><span class="skin-dot"></span></button>`;
 const profileLink = () => !A.MOCK && Account.state.user
   ? `<a class="icon-btn player-profile-link" href="${esc(Account.pageURL())}" title="${esc(Account.state.user.nickname)}"><span class="player-profile-avatar" aria-hidden="true">${esc([...Account.state.user.nickname][0])}</span>个人中心</a>` : '';
+// 头像：跟着名字走。'e:🐱' 是图案，data:image 是照片，没有就用名字第一个字
+const AV_PIC = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const AV_EMO = ['🐱', '🐶', '🦊', '🐼', '🐰', '🐻', '🐯', '🐸', '🐧', '🦄', '🐙', '🦖', '🍓', '🍑', '🥑', '🍩', '🌈', '🔥', '⚡', '🌙', '⭐', '🍀', '🎲', '👻'];
+function avHTML(name, cls = '', tag = 'i', attrs = '') {
+  const a = (S.avatars || {})[name] || '';
+  if (AV_PIC.test(a)) return `<${tag} class="${cls} av-pic" style="background-image:url('${a}')"${attrs}></${tag}>`;
+  const emo = a.startsWith('e:') && AV_EMO.includes(a.slice(2));
+  return `<${tag} class="${cls}${emo ? ' av-emo' : ''}"${attrs}>${esc(emo ? a.slice(2) : [...(name || '')][0] || '?')}</${tag}>`;
+}
+// 房间里有人进出、或者有人说换了头像：重新拿一次大家的头像
+let avKey = '', avBusy = false;
+async function loadAvatars(force) {
+  const key = S.code + '|' + players().map(p => p.name).sort().join('|');
+  if ((!force && key === avKey) || avBusy || !S.code || !A.avatars) return;
+  avKey = key; avBusy = true;
+  try {
+    const r = await A.avatars(S.code, S.token);
+    if (r && r.ok !== false && r.avatars && JSON.stringify(r.avatars) !== JSON.stringify(S.avatars)) { S.avatars = r.avatars; S.sig = ''; render(); }
+  } catch (e) {} finally { avBusy = false; }
+}
+// 照片：裁成正方形缩到 128px，存成小 jpeg
+function avFromFile(file) {
+  return new Promise((ok, no) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const c = document.createElement('canvas'), n = 128, side = Math.min(img.naturalWidth, img.naturalHeight);
+      c.width = c.height = n;
+      c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, n, n);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); no(new Error('bad_image')); };
+    img.src = url;
+  });
+}
+async function saveAvatar(av) {
+  const my = players().find(p => p.id === me()); if (!my) return;
+  const r = await A.setAvatar(S.code, S.token, av);
+  if (!r || r.ok === false) { toast(ERR[r && r.error] || '出错了'); return; }
+  S.avatars = { ...S.avatars }; if (av) S.avatars[my.name] = av; else delete S.avatars[my.name];
+  A.say(S.code, 'avatar', { name: my.name });
+  S.sheet = null; renderOverlay(); render();
+  const el = app.querySelector('.me-av > i');
+  if (el && window.LdcMotion && LdcMotion.avSwap) LdcMotion.avSwap(el);
+}
 // 房间里的个人中心：自己的积分、排名、改名字、离开房间
 const meBtn = () => {
   const my = players().find(p => p.id === me());
-  return `<button class="icon-btn player-profile-link" data-act="me" aria-haspopup="dialog"><span class="player-profile-avatar" aria-hidden="true">${esc([...(my ? my.name : '')][0] || '?')}</span>个人中心</button>`;
+  return `<button class="icon-btn player-profile-link" data-act="me" aria-haspopup="dialog">${avHTML(my ? my.name : '', 'player-profile-avatar', 'span', ' aria-hidden="true"')}个人中心</button>`;
 };
 const pts = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
-// 积分榜：同分同名次
+// 积分榜：同分同名次；前三上领奖台（2 1 3 排），其余接在下面
 function boardHTML(list) {
   let rank = 0, last = null;
-  const rows = list.map((p, i) => { if (p.balance !== last) { rank = i + 1; last = p.balance; } return { ...p, rank }; });
-  return rows.length ? `<div class="board">${rows.map(p => `<div class="brow ${p.me ? 'me' : ''} ${p.rank === 1 && p.balance > 0 ? 'top' : ''}">
-      <span class="brank">${p.rank}</span><span class="bname">${esc(p.name)}${p.me ? '<em>我</em>' : ''}${p.room_points ? `<small>本房间 ${pts(p.room_points)}</small>` : ''}</span>
-      <b class="bpts">${p.balance}</b></div>`).join('')}</div>` : '<p>房间里还没有人</p>';
+  const rows = list.map((p, i) => { if (p.balance !== last) { rank = i + 1; last = p.balance; } return { ...p, rank, i }; });
+  if (!rows.length) return '<p>房间里还没有人</p>';
+  const sub = p => `${p.me ? '<em>我</em>' : ''}${p.room_points ? `<small>本房间 ${pts(p.room_points)}</small>` : ''}`;
+  const pod = [rows[1], rows[0], rows[2]].filter(Boolean).map(p => `<div class="pod ${p.me ? 'me' : ''}" data-rank="${Math.min(p.rank, 3)}">
+      ${p.rank === 1 && p.balance > 0 ? '<s class="crown" aria-hidden="true">👑</s>' : ''}${avHTML(p.name, 'av' + p.i % 3)}
+      <span class="pname">${esc(p.name)}${sub(p)}</span><b class="bpts">${p.balance}</b>
+      <div class="pstep"><span>${p.rank}</span></div></div>`).join('');
+  const rest = rows.slice(3).map(p => `<div class="brow ${p.me ? 'me' : ''}">
+      <span class="brank">${p.rank}</span><span class="bname">${esc(p.name)}${sub(p)}</span>
+      <b class="bpts">${p.balance}</b></div>`).join('');
+  return `<div class="board"><div class="podium">${pod}</div>${rest}</div>`;
 }
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const dieHTML = (v, cls = '') => `<div class="die ${cls}" id="die" role="img" aria-label="${v ? v + ' 点' : '骰子'}">${
@@ -232,7 +283,7 @@ function inviteHTML() {
 }
 function peopleHTML() {
   return `<div class="people">${players().map(p => `<span class="p ${p.online ? '' : 'off'} ${p.id === me() ? 'me' : ''}" data-pid="${esc(p.id)}">
-    <i class="av${p.seat % 3}">${esc([...p.name][0] || '?')}</i>${esc(p.name)}${p.id === me() ? '<em>我</em>' : ''}</span>`).join('')}</div>`;
+    ${avHTML(p.name, 'av' + p.seat % 3)}${esc(p.name)}${p.id === me() ? '<em>我</em>' : ''}</span>`).join('')}</div>`;
 }
 function lobbyHTML() {
   return `
@@ -689,7 +740,7 @@ function bluffHTML() {
     const candidates = b.order || [], warned = b.warned || [];
     const canWarn = isSmart && b.warns_left > 0;
     if (!canWarn || !candidates.includes(S.bWarn) || warned.includes(S.bWarn)) S.bWarn = null;
-    const avOf = id => { const p = players().find(x => x.id === id); return `<i class="av${p ? p.seat % 3 : 0}">${esc([...pname(id)][0] || '?')}</i>`; };
+    const avOf = id => { const p = players().find(x => x.id === id); return avHTML(pname(id), 'av' + (p ? p.seat % 3 : 0)); };
     const rows = isSmart && (b.warns_left > 0 || warned.length) ? candidates.map(id => {
       const info = `${avOf(id)}<span class="nm">${esc(pname(id))}</span>${warned.includes(id) ? '<span class="wtag">警告</span>' : ''}${S.bWarn === id ? '<span class="wpark" aria-hidden="true"></span>' : ''}`;
       return canWarn && !warned.includes(id)
@@ -938,9 +989,9 @@ function meHTML() {
   ${S.offline ? '<div class="offline-bar">网络断了，正在重连…</div>' : ''}
   ${inviteHTML()}
   <main class="screen me-page">
-    <div class="me-head"><i class="av${my.seat % 3}" aria-hidden="true">${esc([...my.name][0] || '?')}</i>
-      <div class="me-id"><h1 class="disp">${esc(my.name)}</h1></div>
-      <button class="chip" data-act="rename">改名字</button></div>
+    <div class="me-head"><button class="me-av" data-act="avatar" aria-label="换头像">${avHTML(my.name, 'av' + my.seat % 3)}<span aria-hidden="true">✎</span></button>
+      <div class="me-id"><h1 class="disp">${esc(my.name)}</h1>
+        <div class="me-acts"><button class="chip" data-act="rename">改名字</button><button class="chip" data-act="avatar">换头像</button></div></div></div>
     ${mine || S.meRooms != null ? `<div class="me-stats">${mine ? `<div><b>${String(mine.balance).replace('-', '−')}</b><span>总积分</span></div><div><b>${pts(mine.room_points || 0)}</b><span>本房间</span></div>` : ''}${
       S.meRooms != null ? `<div><b>${S.meRooms}</b><span>进过的房间</span></div>` : ''}</div>` : ''}
     <section><div class="me-cap"><span>排名</span>${acct}</div>${list ? boardHTML(list) : `<p class="note">${ERR.scores_unavailable}</p>`}</section>
@@ -1009,6 +1060,13 @@ function sheetHTML() {
     const my = players().find(p => p.id === me());
     inner = `<h2>改名字</h2><input type="text" id="renameInput" maxlength="12" value="${esc(my ? my.name : '')}">
       <div class="row2"><button class="btn b3" data-act="close">取消</button><button class="btn b1" data-act="rename-save">保存</button></div>`;
+  } else if (sh.type === 'avatar') {
+    const my = players().find(p => p.id === me()), cur = my ? S.avatars[my.name] || '' : '';
+    inner = `<h2>换头像</h2>
+      <div class="av-grid">${AV_EMO.map(e => `<button data-act="av-set" data-av="e:${e}" aria-pressed="${cur === 'e:' + e}">${e}</button>`).join('')}</div>
+      <div class="row2"><label class="btn b3 av-up">上传照片<input type="file" accept="image/*" id="avFile" hidden></label>
+        <button class="btn b3" data-act="av-set" data-av="" aria-pressed="${!cur}">用名字</button></div>
+      <button class="btn b3" data-act="close">关闭</button>`;
   } else if (sh.type === 'scores') {
     inner = `<h2>积分榜</h2>${boardHTML(sh.list)}<button class="btn b3" data-act="close">关闭</button>`;
   } else if (sh.type === 'leave') {
@@ -1146,6 +1204,7 @@ function setData(d) {
       bluffRole(bluff, d.me) !== bluffRole(previousBluff, d.me) ||
       previousWolf?.game_no !== d.state.werewolf?.game_no || previousVote?.round !== nextVote?.round) S.roleOpen = false;
   S.data = d;
+  loadAvatars();
   const night = myGame() === 'bluff' && bluff?.smart === d.me &&
     ['roles', 'think'].includes(bluff.phase) && !bluff.away?.length &&
     !(d.state.paused && d.state.paused_game === 'bluff');
@@ -1401,6 +1460,10 @@ app.addEventListener('input', e => {
 app.addEventListener('change', e => {
   if (e.target.id === 'kingPlayer') S.kingPlayer = e.target.value;
 });
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'avFile' || !e.target.files || !e.target.files[0]) return;
+  try { await saveAvatar(await avFromFile(e.target.files[0])); } catch (err) { toast('这张图打不开'); }
+});
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { S.menu = false; S.sheet = null; renderOverlay(); } });
 // 瞎掰王：大聪明选中谁（还没发），通过房间广播告诉大家，被瞄准的人手机上显示「待定」的黄牌
 function sendAim() {
@@ -1414,6 +1477,7 @@ function aimAtMe(b) {
   return !!(a && a.id === me() && a.round === b.round && a.by === b.smart && Date.now() - a.at < 8000 && !(b.warned || []).includes(me()));
 }
 function onRoomMsg(ev, d) {
+  if (ev === 'avatar') { loadAvatars(true); return; }
   if (ev !== 'aim' || !d) return;
   const b = st().bluff || {};
   const before = aimAtMe(b);
@@ -1539,6 +1603,8 @@ async function handle(a, ds = {}, el) {
         S.me = true; render(); window.scrollTo(0, 0); break;
       }
       case 'me-back': S.me = false; render(); break;
+      case 'avatar': S.sheet = { type: 'avatar' }; renderOverlay(); break;
+      case 'av-set': await saveAvatar(ds.av || ''); break;
       case 'scores': {
         const r = await A.scores(S.code, S.token);
         if (!r || r.ok === false) { toast(ERR[r && r.error] || ERR.scores_unavailable); break; }
