@@ -183,6 +183,13 @@ function warnSend(root, id) {
     }, land)
     .to(card, { scale: .5, opacity: 0, duration: .18 }, land);
 }
+// 被瞄准的人：待定的黄牌从上面晃悠着落下来，提示条闪一下
+function aimIn(el) {
+  if (!on() || !el) return;
+  const card = $1(el, '.wtag');
+  gsap.from(el, { opacity: 0, y: -8, duration: .3, ease: 'power2.out', clearProps: 'opacity,transform' });
+  if (card) gsap.from(card, { y: -40, opacity: 0, duration: .5, ease: 'bounce.out', clearProps: 'opacity' });
+}
 // 落点一圈黄色冲击波
 function ring(el) {
   const r = el.getBoundingClientRect(), o = document.createElement('div');
@@ -866,5 +873,5 @@ function modal(el) {
 
 drawFrom();
 window.LdcMotion = { captureFrom, skinSwap, scoreBubble, init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
-  markGame, voteStamp, doorClose, doorOpen, warnRect, warnMove, warnSend };
+  markGame, voteStamp, doorClose, doorOpen, warnRect, warnMove, warnSend, aimIn };
 })();

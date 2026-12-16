@@ -1099,26 +1099,30 @@ function client() {
   return sb;
 }
 const channels = {};
-function subscribe(code, onBump) {
+function subscribe(code, onBump, onMsg) {
   if (MOCK) {
     const bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel('ldc-mock') : null;
-    const h = e => { if (e.data === code) onBump(); };
+    const h = e => { if (e.data === code) onBump(); else if (e.data && e.data.code === code && onMsg) onMsg(e.data.ev, e.data.data); };
     if (bc) bc.addEventListener('message', h);
     const s = e => { if (e.key === MOCK_KEY) onBump(); };
     window.addEventListener('storage', s);
-    channels[code] = { send: () => bc && bc.postMessage(code) };
+    channels[code] = { send: () => bc && bc.postMessage(code), msg: (ev, data) => bc && bc.postMessage({ code, ev, data }) };
     return () => { if (bc) bc.close(); window.removeEventListener('storage', s); delete channels[code]; };
   }
   const c = client(); if (!c) return () => {};
   const ch = c.channel('ldc-' + code, { config: { broadcast: { self: false } } });
-  ch.on('broadcast', { event: 'bump' }, () => onBump()).subscribe();
-  channels[code] = { send: () => ch.send({ type: 'broadcast', event: 'bump', payload: {} }).catch(() => {}) };
+  ch.on('broadcast', { event: 'bump' }, () => onBump());
+  ch.on('broadcast', { event: 'msg' }, m => { const p = (m && m.payload) || {}; if (onMsg) onMsg(p.ev, p.data); });
+  ch.subscribe();
+  channels[code] = { send: () => ch.send({ type: 'broadcast', event: 'bump', payload: {} }).catch(() => {}),
+    msg: (ev, data) => ch.send({ type: 'broadcast', event: 'msg', payload: { ev, data } }).catch(() => {}) };
   return () => { try { c.removeChannel(ch); } catch (e) {} delete channels[code]; };
 }
 function bump(code) { const ch = channels[code]; if (ch) try { ch.send(); } catch (e) {} }
+function say(code, ev, data) { const ch = channels[code]; if (ch && ch.msg) try { ch.msg(ev, data); } catch (e) {} }
 
 if (MOCK && !window.LDC_QUESTIONS) { const sc = document.createElement('script'); sc.src = 'questions.js?v=4'; document.head.appendChild(sc); }
 
 mock.__two = bluffTwo;   // 只给测试用
-window.LdcApi = { MOCK, GAMES_READY, ...(MOCK ? mock : real), subscribe, bump, _mock: mock };
+window.LdcApi = { MOCK, GAMES_READY, ...(MOCK ? mock : real), subscribe, bump, say, _mock: mock };
 })();

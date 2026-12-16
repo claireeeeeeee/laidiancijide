@@ -581,7 +581,8 @@ function bluffHTML() {
   const rulesTop = S.bRulesTop ? bluffRules(true, 'b-rules-top') : '';
   const q = b.q || {};
   // 被大聪明警告了：自己手机上一直显示，直到本轮揭晓
-  const myWarn = !isSmart && (b.warned || []).includes(my) ? `<div class="wnote" data-pid="${esc(my)}"><span class="wtag">警告</span><b>你收到了一张警告牌</b></div>` : '';
+  const myWarn = !isSmart && (b.warned || []).includes(my) ? `<div class="wnote" data-pid="${esc(my)}"><span class="wtag">警告</span><b>你收到了一张警告牌</b></div>`
+    : !isSmart && b.phase === 'speak' && aimAtMe(b) ? `<div class="wnote aim"><span class="wtag">警告</span><b>大聪明的黄牌对准了你……</b></div>` : '';
 
   if (b.phase === 'setup') {
     const on = gameSeatCount('bluff');
@@ -1196,7 +1197,7 @@ function startRoom() {
     if (A.GAMES_READY.includes(go) && myGame() !== go) act('goto', { game: go }, true);
   }
   stopRoom();
-  unsub = A.subscribe(S.code, () => { clearTimeout(bumpTimer); bumpTimer = setTimeout(refresh, 120); });
+  unsub = A.subscribe(S.code, () => { clearTimeout(bumpTimer); bumpTimer = setTimeout(refresh, 120); }, onRoomMsg);
   pollTimer = setInterval(() => { if (!document.hidden) refresh(); }, 3000);
   tickTimer = setInterval(tick, 500);
 }
@@ -1366,6 +1367,31 @@ app.addEventListener('change', e => {
   if (e.target.id === 'kingPlayer') S.kingPlayer = e.target.value;
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { S.menu = false; S.sheet = null; renderOverlay(); } });
+// 瞎掰王：大聪明选中谁（还没发），通过房间广播告诉大家，被瞄准的人手机上显示「待定」的黄牌
+function sendAim() {
+  const b = st().bluff || {};
+  if (b.smart !== me() || b.phase !== 'speak') return;
+  A.say(S.code, 'aim', { id: S.bWarn || null, round: b.round, by: me() });
+  S.aimSent = Date.now();
+}
+function aimAtMe(b) {
+  const a = S.aim;
+  return !!(a && a.id === me() && a.round === b.round && a.by === b.smart && Date.now() - a.at < 8000 && !(b.warned || []).includes(me()));
+}
+function onRoomMsg(ev, d) {
+  if (ev !== 'aim' || !d) return;
+  const b = st().bluff || {};
+  const before = aimAtMe(b);
+  S.aim = { ...d, at: Date.now() };
+  const now = aimAtMe(b);
+  if (before !== now) { S.sig = ''; render(); if (now && window.LdcMotion && LdcMotion.aimIn) LdcMotion.aimIn(app.querySelector('.wnote.aim')); }
+}
+setInterval(() => {
+  const b = (S.data && st().bluff) || {};
+  if (S.bWarn && b.phase === 'speak' && b.smart === me() && Date.now() - (S.aimSent || 0) > 3000) sendAim();
+  if (S.aim && S.aim.id === me() && Date.now() - S.aim.at > 8000) { S.aim = null; S.sig = ''; render(); }   // 大聪明掉线了：待定的黄牌自己消失
+}, 1000);
+
 // 瞎掰王：按住牌堆最上面的黄牌（或已经停在某人身边的那张）拖到候选人身上
 document.addEventListener('pointerdown', e => {
   const src = e.target.closest('.wdeck i:not(.empty):last-child, .wpark');
@@ -1397,6 +1423,7 @@ document.addEventListener('pointerdown', e => {
     // 没怎么动（只是按了一下）：原样不变；拖到某人身上：停在 TA 身边；拖到空白处：回牌堆
     if (moved) S.bWarn = over ? over.dataset.pid : null;
     S.sig = ''; S.wDragLate = false; render();
+    if (S.bWarn !== was) sendAim();
     if (window.LdcMotion && LdcMotion.warnMove) LdcMotion.warnMove(app, from, moved && S.bWarn !== was ? 'drop' : '');
   };
   window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
@@ -1563,13 +1590,13 @@ async function handle(a, ds = {}, el) {
       case 'b-warn-pick': {
         if (Date.now() < (S.wDragEnd || 0)) break;   // 刚拖完松手，不算点击
         const from = window.LdcMotion && LdcMotion.warnRect ? LdcMotion.warnRect(app) : null;
-        S.bWarn = S.bWarn === ds.pid ? null : ds.pid; S.sig = ''; render();
+        S.bWarn = S.bWarn === ds.pid ? null : ds.pid; S.sig = ''; render(); sendAim();
         if (window.LdcMotion && LdcMotion.warnMove) LdcMotion.warnMove(app, from);
       } break;
       case 'b-warn': if (S.bWarn) {
         const pid = S.bWarn;
         if (window.LdcMotion && LdcMotion.warnSend) LdcMotion.warnSend(app, pid);
-        const r = await act('b_warn', { player: pid }); S.bWarn = null;
+        const r = await act('b_warn', { player: pid }); S.bWarn = null; sendAim();
         if (!r || r.ok === false) { S.sig = ''; render(); }
       } break;
       case 'b-final': await act('b_final'); break;
