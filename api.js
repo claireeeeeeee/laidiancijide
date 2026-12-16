@@ -177,7 +177,7 @@ function bluffAssign(b) {
   const h = pick(others.concat(alternatives, alternatives, alternatives));
   others.forEach(x => { roles[x] = x === h ? 'honest' : 'bluffer'; });
   return { ...b, ...bluffFresh(), phase: 'roles', roles, order: shuffle(others),
-    warns_left: b.warn_on !== false ? (n <= 4 ? 0 : n <= 8 ? 1 : 2) : 0 };
+    warns_left: b.warn_on !== false ? (n <= 8 ? 1 : 2) : 0 };
 }
 const bankHas = (bk, q) => q.type === (bk === 'story' || bk === 'en_story' ? 'story' : 'knowledge')
   && (q.cat === 'English') === (bk === 'en' || bk === 'en_story');

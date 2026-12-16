@@ -430,7 +430,7 @@ function kingHTML() {
 // ---------- 瞎掰王 ----------
 const BANKS = [['mix', '知识题'], ['story', '故事'], ['en', '英文题'], ['en_story', '英文故事']];
 const BROUNDS = [[1, '单轮'], [3, '3 轮'], [5, '5 轮'], [8, '8 轮'], [0, '不限']];
-const autoWarns = n => (n <= 4 ? 0 : n <= 8 ? 1 : 2);
+const autoWarns = n => (n <= 8 ? 1 : 2);   // 3–8 人 1 张，9 人以上 2 张
 const ROLE_NAME = { smart: '大聪明', honest: '老实人', bluffer: '捣蛋鬼' };
 // 兼容正在玩的旧题，隐藏旧版写在题目末尾的领域标记。
 const qMain = t => String(t || '').split('｜')[0];
@@ -460,8 +460,7 @@ function bluffRules(open, act) {
     <table class="bluff-warnings" aria-labelledby="bluff-warning-title">
       <thead><tr><th scope="col">本轮人数</th><th scope="col">警告牌</th></tr></thead>
       <tbody>
-        <tr><th scope="row">3–4 人</th><td>0 张</td></tr>
-        <tr><th scope="row">5–8 人</th><td>1 张</td></tr>
+        <tr><th scope="row">3–8 人</th><td>1 张</td></tr>
         <tr><th scope="row">9–16 人</th><td>2 张</td></tr>
       </tbody>
     </table>
