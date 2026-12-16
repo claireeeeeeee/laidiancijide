@@ -666,13 +666,13 @@ function bluffHTML() {
     if (!canWarn || !candidates.includes(S.bWarn) || warned.includes(S.bWarn)) S.bWarn = null;
     const avOf = id => { const p = players().find(x => x.id === id); return `<i class="av${p ? p.seat % 3 : 0}">${esc([...pname(id)][0] || '?')}</i>`; };
     const rows = isSmart && (b.warns_left > 0 || warned.length) ? candidates.map(id => {
-      const info = `${avOf(id)}<span class="nm">${esc(pname(id))}</span>${warned.includes(id) ? '<span class="wtag">警告</span>' : ''}`;
+      const info = `${avOf(id)}<span class="nm">${esc(pname(id))}</span>${warned.includes(id) ? '<span class="wtag">警告</span>' : ''}${S.bWarn === id ? '<span class="wpark" aria-hidden="true"></span>' : ''}`;
       return canWarn && !warned.includes(id)
         ? `<button type="button" class="wchip" aria-pressed="${S.bWarn === id}" data-act="b-warn-pick" data-pid="${id}">${info}</button>`
         : `<div class="wchip ${warned.includes(id) ? 'is-warned' : 'is-off'}" data-pid="${id}">${info}</div>`;
     }).join('') : '';
-    const left = Math.max(b.warns_left || 0, 0);
-    const deck = left ? Array.from({ length: left }, (_, i) => `<i style="--i:${i}"></i>`).join('') : '<i class="empty"></i>';
+    const left = Math.max(b.warns_left || 0, 0), inDeck = left - (S.bWarn ? 1 : 0);
+    const deck = inDeck > 0 ? Array.from({ length: inDeck }, (_, i) => `<i style="--i:${i}"></i>`).join('') : '<i class="empty"></i>';
     return `
       ${isSmart ? rulesTop : ''}
       <div class="h-cap">${roundText(b)}</div>
@@ -1016,6 +1016,7 @@ function autoOpenVote() {
   openTimer = setTimeout(go, 0);
 }
 function render() {
+  if (S.wDrag) { S.wDragLate = true; return; }   // 正在拖黄牌：松手后再刷新
   const keepCode = $('#codeInput') ? $('#codeInput').value : '';
   const kingFocused = document.activeElement?.id === 'kingText';
   const kingSelection = kingFocused ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
@@ -1354,6 +1355,41 @@ app.addEventListener('change', e => {
   if (e.target.id === 'kingPlayer') S.kingPlayer = e.target.value;
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { S.menu = false; S.sheet = null; renderOverlay(); } });
+// 瞎掰王：按住牌堆最上面的黄牌（或已经停在某人身边的那张）拖到候选人身上
+document.addEventListener('pointerdown', e => {
+  const src = e.target.closest('.wdeck i:not(.empty):last-child, .wpark');
+  if (!src || !app.contains(src) || !app.querySelector('[data-act="b-warn"]') || (e.button || 0) !== 0) return;
+  e.preventDefault();
+  const r = src.getBoundingClientRect(), offX = e.clientX - r.left, offY = e.clientY - r.top;
+  const ghost = document.createElement('div');
+  ghost.className = 'fx-wfly fx-wdrag';
+  Object.assign(ghost.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  (document.getElementById('fx') || document.body).appendChild(ghost);
+  src.style.visibility = 'hidden';
+  S.wDrag = true;
+  let over = null, lastX = e.clientX, tilt = -8, moved = false;
+  const place = (x, y, s) => { ghost.style.transform = `translate(${x - offX - r.left}px,${y - offY - r.top}px) rotate(${tilt}deg) scale(${s})`; };
+  place(e.clientX, e.clientY, 1.2);
+  const move = ev => {
+    if (Math.abs(ev.clientX - e.clientX) + Math.abs(ev.clientY - e.clientY) > 4) moved = true;
+    tilt = Math.max(-28, Math.min(28, tilt * .7 + (ev.clientX - lastX) * 1.2)); lastX = ev.clientX;
+    place(ev.clientX, ev.clientY, 1.2);
+    const hit = document.elementFromPoint(ev.clientX, ev.clientY), chip = hit && hit.closest('.wchip[data-act="b-warn-pick"]');
+    if (chip !== over) { if (over) over.classList.remove('wover'); over = chip; if (chip) chip.classList.add('wover'); }
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+    if (over) over.classList.remove('wover');
+    const from = ghost.getBoundingClientRect(); ghost.remove(); src.style.visibility = '';
+    S.wDrag = false; S.wDragEnd = Date.now() + 350;
+    const was = S.bWarn;
+    // 没怎么动（只是按了一下）：原样不变；拖到某人身上：停在 TA 身边；拖到空白处：回牌堆
+    if (moved) S.bWarn = over ? over.dataset.pid : null;
+    S.sig = ''; S.wDragLate = false; render();
+    if (window.LdcMotion && LdcMotion.warnMove) LdcMotion.warnMove(app, from, moved && S.bWarn !== was ? 'drop' : '');
+  };
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+});
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (!b) { if (S.menu) { S.menu = false; renderOverlay(); } return; }
@@ -1513,8 +1549,12 @@ async function handle(a, ds = {}, el) {
       case 'b-rounds': await act('b_setup', { rounds: +ds.v }); break;
       case 'b-rules': S.bRules = S.bRules === false; S.sig = ''; render(); break;
       case 'b-rules-top': S.bRulesTop = !S.bRulesTop; S.sig = ''; render(); if (S.bRulesTop) window.scrollTo(0, 0); break;
-      case 'b-warn-pick': S.bWarn = S.bWarn === ds.pid ? null : ds.pid; S.sig = ''; render();
-        if (S.bWarn && window.LdcMotion && LdcMotion.warnPick) LdcMotion.warnPick(app, S.bWarn); break;
+      case 'b-warn-pick': {
+        if (Date.now() < (S.wDragEnd || 0)) break;   // 刚拖完松手，不算点击
+        const from = window.LdcMotion && LdcMotion.warnRect ? LdcMotion.warnRect(app) : null;
+        S.bWarn = S.bWarn === ds.pid ? null : ds.pid; S.sig = ''; render();
+        if (window.LdcMotion && LdcMotion.warnMove) LdcMotion.warnMove(app, from);
+      } break;
       case 'b-warn': if (S.bWarn) {
         const pid = S.bWarn;
         if (window.LdcMotion && LdcMotion.warnSend) LdcMotion.warnSend(app, pid);

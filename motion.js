@@ -138,41 +138,43 @@ function yellowCard(name, target) {
 
 // ---------- 瞎掰王：大聪明点人 / 发警告牌（只在大聪明自己手机上） ----------
 let localWarn = null;   // 自己刚发出的那张：{ id, at }，用来让状态更新时不再重复播全屏黄牌
-function warnPick(root, id) {
-  if (!on()) return;
-  const chip = $1(root, `.wchip[data-pid="${CSS.escape(id)}"]`), top = $$(root, '.wdeck i').pop(), btn = $1(root, '.wbtn');
-  if (!chip) return;
-  // 选中的人：弹起来，黄色光圈往外扩散
-  gsap.from(chip, { scale: .88, duration: .45, ease: 'back.out(3)', clearProps: 'scale' });
-  gsap.fromTo(chip, { boxShadow: '0 0 0 0 rgba(255,210,90,.85)' }, { boxShadow: '0 0 0 12px rgba(255,210,90,0)', duration: .55, ease: 'power2.out', clearProps: 'boxShadow' });
-  // 牌堆最上面那张抬一下，朝选中的人歪过去
-  if (top) {
-    const a = top.getBoundingClientRect(), c = chip.getBoundingClientRect();
-    const lean = Math.max(-25, Math.min(25, (c.left + c.width / 2 - a.left - a.width / 2) / 8));
-    gsap.timeline().to(top, { y: -8, rotation: '+=' + lean, duration: .2, ease: 'power2.out' })
-      .to(top, { y: 0, rotation: '-=' + lean, duration: .35, ease: 'back.out(2)', clearProps: 'transform' });
+// 那张黄牌现在在哪：停在某人身边，或者牌堆最上面
+const warnCard = root => $1(root, '.wpark') || $$(root, '.wdeck i:not(.empty)').pop();
+const warnRect = root => { const el = warnCard(root); return el ? el.getBoundingClientRect() : null; };
+// 页面重画后，把黄牌从原来的位置（from）挪到新位置：停到选中的人身边，或者回到牌堆
+function warnMove(root, from, how) {
+  if (!on() || !from) return;
+  const el = warnCard(root);
+  if (!el) return;
+  const to = el.getBoundingClientRect();
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2);
+  const far = Math.hypot(dx, dy) > 30;
+  gsap.from(el, { x: dx, y: dy, scale: from.width / to.width, rotation: far ? '-=200' : '+=0', duration: far ? .5 : .3,
+    ease: how === 'drop' ? 'back.out(2.2)' : 'power3.out', clearProps: 'transform' });
+  const chip = el.closest('.wchip');
+  if (chip) {   // 落到某人身边：TA 弹一下，一圈黄光
+    gsap.from(chip, { scale: .9, duration: .45, delay: far ? .25 : 0, ease: 'back.out(3)', clearProps: 'scale' });
+    gsap.fromTo(chip, { boxShadow: '0 0 0 0 rgba(255,210,90,.85)' }, { boxShadow: '0 0 0 12px rgba(255,210,90,0)', delay: far ? .25 : 0, duration: .55, ease: 'power2.out', clearProps: 'boxShadow' });
+    const btn = $1(root, '.wbtn');
+    if (btn) gsap.fromTo(btn, { scale: .96 }, { scale: 1, duration: .4, ease: 'back.out(3)', clearProps: 'scale' });
   }
-  if (btn) gsap.fromTo(btn, { scale: .96 }, { scale: 1, duration: .4, ease: 'back.out(3)', clearProps: 'scale' });
 }
 function warnSend(root, id) {
   if (!on()) return;
-  const chip = $1(root, `.wchip[data-pid="${CSS.escape(id)}"]`), top = $$(root, '.wdeck i').pop();
-  if (!chip || !top) return;
-  const a = top.getBoundingClientRect(), c = chip.getBoundingClientRect();
+  const chip = $1(root, `.wchip[data-pid="${CSS.escape(id)}"]`), src = warnCard(root);
+  if (!chip || !src) return;
+  const a = src.getBoundingClientRect();
   const card = document.createElement('div');
   card.className = 'fx-wfly';
   fxLayer().appendChild(card);
-  gsap.set(card, { left: a.left + a.width / 2 - 15, top: a.top + a.height / 2 - 21, rotation: -8 });
-  gsap.set(top, { opacity: 0 });
-  const dx = c.left + c.width - 18 - (a.left + a.width / 2), dy = c.top + 4 - (a.top + a.height / 2);
-  const land = .55;
+  gsap.set(card, { left: a.left, top: a.top, width: a.width, height: a.height, rotation: 14 });
+  gsap.set(src, { opacity: 0 });
+  const land = .5;
   localWarn = { id, at: performance.now() + land * 1000 };
   const tl = gsap.timeline({ onComplete: () => card.remove() });
-  // 先抬起来翻一圈，再划一道弧线拍到那个人身上
-  tl.to(card, { scale: 1.35, y: -16, duration: .16, ease: 'power2.out' })
-    .to(card, { x: dx, duration: land - .16, ease: 'power1.inOut' }, .16)
-    .to(card, { y: dy, duration: land - .16, ease: 'back.in(1.6)' }, .16)
-    .to(card, { rotation: 372, scale: .62, duration: land - .16, ease: 'power2.in' }, .16)
+  // 举起来，再重重拍到那个人身上
+  tl.to(card, { scale: 1.9, y: -34, rotation: -12, duration: .26, ease: 'power2.out' })
+    .to(card, { scale: .9, y: 4, rotation: 16, duration: land - .26, ease: 'power4.in' })
     .add(() => {
       const el = $1(root, `.wchip[data-pid="${CSS.escape(id)}"]`) || chip;
       shake(el);
@@ -864,5 +866,5 @@ function modal(el) {
 
 drawFrom();
 window.LdcMotion = { captureFrom, skinSwap, scoreBubble, init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
-  markGame, voteStamp, doorClose, doorOpen, warnPick, warnSend };
+  markGame, voteStamp, doorClose, doorOpen, warnRect, warnMove, warnSend };
 })();
