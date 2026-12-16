@@ -183,12 +183,43 @@ function warnSend(root, id) {
     }, land)
     .to(card, { scale: .5, opacity: 0, duration: .18 }, land);
 }
-// 被瞄准的人：待定的黄牌从上面晃悠着落下来，提示条闪一下
+// 被瞄准的人：一张大黄牌「啪」地拍到屏幕上，屏幕一震，再缩进提示条里
 function aimIn(el) {
-  if (!on() || !el) return;
-  const card = $1(el, '.wtag');
-  gsap.from(el, { opacity: 0, y: -8, duration: .3, ease: 'power2.out', clearProps: 'opacity,transform' });
-  if (card) gsap.from(card, { y: -40, opacity: 0, duration: .5, ease: 'bounce.out', clearProps: 'opacity' });
+  if (!el) return;
+  const tag = $1(el, '.wtag');
+  if (!on() || !tag) { if (window.LdcSound) LdcSound.play('slam'); return; }
+  const W = window.innerWidth, H = window.innerHeight;
+  const box = document.createElement('div');
+  box.className = 'fx-slam';
+  box.innerHTML = '<b></b><i>?</i>';
+  fxLayer().appendChild(box);
+  const flash = $1(box, 'b'), card = $1(box, 'i');
+  const cw = Math.min(150, W * .36), ch = cw * 1.4;
+  gsap.set(card, { left: W / 2 - cw / 2, top: H * .42 - ch / 2, width: cw, height: ch, fontSize: cw * .62 });
+  gsap.set(tag, { opacity: 0 });
+  const t = tag.getBoundingClientRect(), app = document.getElementById('app');
+  const tl = gsap.timeline({ onComplete: () => { box.remove(); gsap.set(tag, { clearProps: 'opacity' }); } });
+  // 从镜头前砸下来
+  tl.fromTo(card, { scale: 3.4, rotation: -32, opacity: 0 }, { scale: 1, rotation: -9, opacity: 1, duration: .2, ease: 'power4.in' })
+    .add(() => {
+      if (window.LdcSound) LdcSound.play('slam');
+      if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {}
+      if (app) gsap.to(app, { keyframes: { x: [0, -14, 12, -9, 7, -4, 2, 0], y: [0, 6, -5, 4, -2, 1, 0, 0] }, duration: .42, ease: 'none', onComplete: () => gsap.set(app, { clearProps: 'transform' }) });
+    })
+    .fromTo(flash, { opacity: .85 }, { opacity: 0, duration: .5, ease: 'power2.out' }, '<')
+    .to(card, { scale: 1.12, duration: .07, yoyo: true, repeat: 1, ease: 'power1.out' }, '<')
+    .add(() => ring(card), '<')
+    // 停一下，晃两下
+    .to(card, { keyframes: { rotation: [-9, 4, -6, 2, -4] }, duration: .55, ease: 'none' })
+    // 缩进提示条里那张小黄牌
+    .to(card, { x: t.left + t.width / 2 - W / 2, y: t.top + t.height / 2 - H * .42,
+      scale: t.width / cw, rotation: -12, duration: .38, ease: 'power3.in' })
+    .add(() => {
+      gsap.set(tag, { opacity: 1 });
+      gsap.fromTo(el, { scale: 1.04 }, { scale: 1, duration: .35, ease: 'back.out(3)', clearProps: 'scale' });
+      gsap.fromTo(el, { boxShadow: '0 0 0 0 rgba(255,210,90,.9)' }, { boxShadow: '0 0 0 14px rgba(255,210,90,0)', duration: .6, ease: 'power2.out', clearProps: 'boxShadow' });
+    })
+    .set(card, { opacity: 0 });
 }
 // 落点一圈黄色冲击波
 function ring(el) {

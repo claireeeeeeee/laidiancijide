@@ -122,6 +122,12 @@ const cues = {
     tone(at, 523, 0.095, 0.13, 'triangle');
     tone(at + 0.07, 659, 0.13, 0.11, 'triangle');
   },
+  // 拍黄牌：一声闷响加一下脆的
+  slam(at) {
+    synth(at, 150, 0.22, 0.32, 'sine', { to: 42, glide: 0.18 });
+    rattle(at, 900, 0.34);
+    rattle(at + 0.012, 2600, 0.2);
+  },
   reveal(at) {
     tone(at, 392, 0.14, 0.13, 'triangle');
     tone(at + 0.065, 523, 0.16, 0.14, 'triangle');
