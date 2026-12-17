@@ -37,3 +37,7 @@
 !i18n-content.js
 !sw.js
 !manifest.webmanifest
+!fonts/
+!fonts/*
+!fonts/xiaowei/
+!fonts/xiaowei/*
