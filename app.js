@@ -69,7 +69,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const S = {
   view: 'home', code: null, token: null, data: null, sig: '', offset: 0, lastNotice: null,
   tType: 'truth', tCat: '',
-  kingPlayer: 'random', kingDraft: { key: null, text: '', numbers: [] },
+  kingDraft: { key: null, parts: [''], numbers: [] },
   rolling: false, landed: false, menu: false, sheet: null, offline: false, flicked: false, motion: null, avatars: {}
 };
 let unsub = null, pollTimer = null, tickTimer = null, inflight = false, bumpTimer = null;
@@ -262,7 +262,7 @@ function proposalHTML() {
   if (p.kind === 'switch_game') what = p.payload.game ? `想玩${gameName(p.payload.game)}` : '想回大厅';
   else if (p.kind === 'resume') what = '想继续';
   else if (p.kind === 'skip_player') what = `想跳过${esc(pname(p.payload.player))}`;
-  else if (p.kind === 'king_start') what = `提议${p.payload.player === 'random' ? '随机选国王' : `让${esc(pname(p.payload.player))}当国王`} · ${p.payload.mode === 'public' ? '公开编号' : '秘密编号'}`;
+  else if (p.kind === 'king_start') what = `提议${p.payload.player === 'random' ? '开始国王游戏' : `让${esc(pname(p.payload.player))}当国王`} · ${p.payload.mode === 'public' ? '公开编号' : '秘密编号'}`;
   else if (p.kind === 'king_redeal') what = '想重新发编号';
   else if (p.kind === 'king_skip') what = '想跳过当前命令';
   else if (p.kind === 'bluff_redraw') what = '想换题（身份重新分）';
@@ -442,20 +442,33 @@ function truthHTML() {
 }
 
 const isKingSelf = k => k && k.king === me();
+// 国王的命令像拼句子：文字空位和号码交替，parts 比 numbers 多一个
+const kcText = d => d.parts.map((t, i) => t + (i < d.numbers.length ? d.numbers[i] + '号' : '')).join('').trim();
+const kcWidth = v => Math.max(1.6, [...v].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 1 : .58), 0) + .6);
+function kcHTML(d) {
+  const only = !d.numbers.length;
+  return d.parts.map((t, i) => {
+    const last = i === d.parts.length - 1;
+    const gap = `<input class="kc-gap${last ? ' last' : ''}" data-gap="${i}" value="${esc(t)}" maxlength="120" enterkeyhint="done"${only ? ' placeholder="写命令，点上面的号码放进句子"' : ''} style="width:${kcWidth(t)}em">`;
+    return gap + (i < d.numbers.length ? `<button class="kc-tok" data-act="k-tok" data-i="${i}" data-num="${d.numbers[i]}">${d.numbers[i]}号</button>` : '');
+  }).join('');
+}
 const CROWN = '<span class="crown" aria-hidden="true"><svg viewBox="0 0 64 44"><path d="M2 12l14 11L32 3l16 20 14-11-5 30H7z" fill="currentColor"/><circle cx="2" cy="12" r="3" fill="currentColor"/><circle cx="32" cy="3" r="3" fill="currentColor"/><circle cx="62" cy="12" r="3" fill="currentColor"/></svg></span>';
 function kingHTML() {
   const k = st().king;
   if (!k) return '';
   const online = inGameIds('king');            // 只算在国王游戏页面的在线玩家（和服务器一致）
   if (k.phase === 'setup') {
-    const options = players().filter(p => online.includes(p.id)).map(p =>
-      `<option value="${esc(p.id)}"${S.kingPlayer === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
-    return `<div class="h-cap">国王游戏</div><h1 class="h-title disp">谁来当国王</h1>
-      <div class="stack">
-        <label class="stack">本轮国王<select id="kingPlayer" class="king-field"><option value="random">随机选人</option>${options}</select></label>
-        <p class="note">${online.length < 2 ? '至少 2 个人在这个页面才能开始' : `这个页面现在有 ${online.length} 个人`}</p>
-        <button class="btn b1" data-act="k-start" data-mode="secret" ${online.length < 2 ? 'disabled' : ''}>秘密编号</button>
-        <button class="btn b3" data-act="k-start" data-mode="public" ${online.length < 2 ? 'disabled' : ''}>公开编号</button>
+    const joined = players().filter(p => online.includes(p.id));
+    const mode = k.mode === 'public' ? 'public' : 'secret';
+    return `<div class="h-cap">国王游戏</div><h1 class="h-title disp">准备</h1>
+      <div class="people king-joined">${joined.map(p => `<span class="p ${p.id === me() ? 'me' : ''}">${avHTML(p.name, 'av' + p.seat % 3)}${esc(p.name)}${p.id === me() ? '<em>我</em>' : ''}</span>`).join('')}</div>
+      <div class="timer-row"><span>编号</span>${[['secret', '秘密'], ['public', '公开']].map(([v, n]) =>
+        `<button class="chip ${mode === v ? 'on' : ''}" aria-pressed="${mode === v}" data-act="k-mode" data-v="${v}">${n}</button>`).join('')}</div>
+      <p class="note king-mode-tip">${mode === 'public' ? '公开：所有人的编号都摆出来，国王知道几号是谁，可以点名' : '秘密：每人只看到自己的编号，国王不知道几号是谁，只能盲点号码'}</p>
+      <div class="push stack">
+        ${online.length < 2 ? '<p class="note">至少 2 人</p>' : ''}
+        <button class="btn b1" data-act="k-start" ${online.length < 2 ? 'disabled' : ''}>开始</button>
       </div>`;
   }
   const isKing = k.king === me();
@@ -466,14 +479,14 @@ function kingHTML() {
     : myNumber ? `<p class="note">只有你能看到自己的编号：<b class="my-num">${myNumber}号</b></p>` : '';
   const head = `<div class="h-cap">国王游戏，第 ${k.round} 轮</div>
     <h1 class="h-title disp king-title">${CROWN}${isKing ? '你是国王' : `${esc(pname(k.king))}是国王`}</h1>${numbers}`;
-  const restart = '<button class="link" data-act="k-restart">重新指定国王</button>';
+  const restart = '<button class="link" data-act="k-restart">重新开始</button>';
   if (k.phase === 'command') {
     const draft = S.kingDraft;
     const buttons = Array.from({ length: k.size }, (_, i) => i + 1).map(n =>
       `<button class="chip ${draft.numbers.includes(n) ? 'on' : ''}" aria-pressed="${draft.numbers.includes(n)}" data-act="k-num" data-num="${n}">${n}号</button>`).join('');
     return head + (isKing ? `<div class="stack king-controls">
       <div>选择一个或多个号码<div class="chips">${buttons}</div></div>
-      <label class="stack">自写命令<textarea id="kingText" class="king-field" rows="3" maxlength="200" placeholder="写下要完成的挑战">${esc(draft.text)}</textarea></label>
+      <div class="stack">自写命令<div class="kc-sentence">${kcHTML(draft)}</div></div>
       <button class="btn b1" data-act="k-publish" data-type="custom">发布命令</button>
       <div>或从题库抽一题<div class="chips">${TTYPES.map(x => `<button class="chip" data-act="k-publish" data-type="${x.id}">${x.name}</button>`).join('')}</div></div>
     </div>` : '<p class="note">等国王发布命令</p>') +
@@ -492,7 +505,7 @@ function kingHTML() {
   const eligible = k.targets.filter(id => k.results[id] === 'done' && online.includes(id));
   const canPick = isKing || (!online.includes(k.king) && Boolean(myNumber));
   return head + task + `<div class="push stack">
-    <p class="note">${eligible.length && online.length >= 2 ? canPick ? '从已完成挑战的人中选下一任国王' : '等国王交接' : '等待完成挑战的玩家上线，或重新指定国王'}</p>
+    <p class="note">${eligible.length && online.length >= 2 ? canPick ? '从已完成挑战的人中选下一任国王' : '等国王交接' : '等待完成挑战的玩家上线，或重新开始'}</p>
     ${canPick && eligible.length && online.length >= 2 ? `<div class="chips">${eligible.map(id =>
       `<button class="chip" data-act="k-next" data-player="${esc(id)}">${esc(pname(id))}接任</button>`).join('')}</div>
       ${eligible.length > 1 ? '<button class="btn b1" data-act="k-next" data-player="random">随机选下一任</button>' : ''}` : ''}
@@ -1127,14 +1140,14 @@ function autoOpenVote() {
 function render() {
   if (S.wDrag) { S.wDragLate = true; return; }   // 正在拖黄牌：松手后再刷新
   const keepCode = $('#codeInput') ? $('#codeInput').value : '';
-  const kingFocused = document.activeElement?.id === 'kingText';
-  const kingSelection = kingFocused ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+  const ae = document.activeElement;
+  const kingSelection = ae && ae.classList.contains('kc-gap') ? [ae.dataset.gap, ae.selectionStart, ae.selectionEnd] : null;
   app.innerHTML = S.view === 'home' ? homeHTML() : S.view === 'name' ? nameHTML() : S.view === 'room' ? roomHTML() : '';
   if (window.LdcMotion) LdcMotion.run(S, app);
   autoOpenVote();
   watchBalance();
   if (S.view === 'home') { const i = $('#codeInput'); if (i) { i.value = keepCode; paintBoxes(); } }
-  if (kingSelection && $('#kingText')) { $('#kingText').focus(); $('#kingText').setSelectionRange(...kingSelection); }
+  if (kingSelection) { const g = $(`.kc-gap[data-gap="${kingSelection[0]}"]`); if (g) { g.focus(); g.setSelectionRange(kingSelection[1], kingSelection[2]); } }
   S.flicked = true;
   renderOverlay();
 }
@@ -1216,7 +1229,7 @@ function setData(d) {
   if (cue === 'reveal' && S.rolling && myGame() === 'dice') S.rollRevealCue = true;
   else if (cue) { sound.play(cue); if (cue === 'reveal' && myGame() === 'dice') diceOutcome(); }
   const kingKey = d.state?.king?.key || null;
-  if (S.kingDraft.key !== kingKey) S.kingDraft = { key: kingKey, text: '', numbers: [] };
+  if (S.kingDraft.key !== kingKey) S.kingDraft = { key: kingKey, parts: [''], numbers: [] };
   const n = d.state && d.state.notice;
   if (n && n.at !== S.lastNotice) {
     const mine = !n.payload || !n.payload.game || n.payload.game === ((d.state.where || {})[d.me] || null);
@@ -1459,11 +1472,17 @@ overlay.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'newCode') handle('admin-create-go');
 });
 app.addEventListener('input', e => {
-  if (e.target.id === 'kingText') S.kingDraft.text = e.target.value;
+  if (e.target.classList.contains('kc-gap')) {
+    S.kingDraft.parts[Number(e.target.dataset.gap)] = e.target.value;
+    e.target.style.width = kcWidth(e.target.value) + 'em';
+    S.kingCaret = { gap: Number(e.target.dataset.gap), pos: e.target.selectionStart };
+  }
 });
 app.addEventListener('change', e => {
-  if (e.target.id === 'kingPlayer') S.kingPlayer = e.target.value;
 });
+['focusin', 'click', 'keyup'].forEach(t => app.addEventListener(t, e => {
+  if (e.target.classList && e.target.classList.contains('kc-gap')) S.kingCaret = { gap: Number(e.target.dataset.gap), pos: e.target.selectionStart };
+}));
 document.addEventListener('change', async e => {
   if (e.target.id !== 'avFile' || !e.target.files || !e.target.files[0]) return;
   try { await saveAvatar(await avFromFile(e.target.files[0])); } catch (err) { toast('这张图打不开'); }
@@ -1650,18 +1669,34 @@ async function handle(a, ds = {}, el) {
       case 't-skip': await act('t_done', { skipped: true }); break;
       case 't-back-dice': await act('t_back_dice'); break;
       case 't-restart': await act('propose', { kind: 'restart_round' }); break;
+      case 'k-mode': if (ds.v !== st().king?.mode) await act('k_mode', { mode: ds.v }); break;
       case 'k-start':
-        await act('propose', { kind: 'king_start', payload: { mode: ds.mode, player: $('#kingPlayer').value } }); break;
-      case 'k-num': {
-        const n = Number(ds.num), nums = S.kingDraft.numbers;
-        S.kingDraft.numbers = nums.includes(n) ? nums.filter(x => x !== n) : [...nums, n];
-        el.classList.toggle('on', S.kingDraft.numbers.includes(n));
-        el.setAttribute('aria-pressed', String(S.kingDraft.numbers.includes(n)));
+        await act('propose', { kind: 'king_start', payload: { mode: st().king?.mode === 'public' ? 'public' : 'secret', player: 'random' } }); break;
+      case 'k-num': case 'k-tok': {
+        const d = S.kingDraft, n = Number(ds.num), at = d.numbers.indexOf(n);
+        const box = $('.kc-sentence');
+        if (at >= 0) {                                  // 已经在句子里：飞回去，前后两段文字合并
+          const tok = box && box.querySelector(`.kc-tok[data-i="${at}"]`), chip = $(`.chip[data-act="k-num"][data-num="${n}"]`);
+          if (window.LdcMotion && tok && chip) LdcMotion.flyCopy(tok, chip, true);
+          d.parts.splice(at, 2, d.parts[at] + d.parts[at + 1]);
+          d.numbers.splice(at, 1);
+          S.kingCaret = { gap: at, pos: d.parts[at].length };
+        } else {                                        // 放进光标所在的空位，把那段文字从光标处切开
+          const c = S.kingCaret && S.kingCaret.gap < d.parts.length ? S.kingCaret : { gap: d.parts.length - 1, pos: d.parts[d.parts.length - 1].length };
+          const t = d.parts[c.gap], pos = Math.min(c.pos ?? t.length, t.length);
+          d.parts.splice(c.gap, 1, t.slice(0, pos), t.slice(pos));
+          d.numbers.splice(c.gap, 0, n);
+          S.kingCaret = { gap: c.gap + 1, pos: 0 };
+        }
+        if (box) box.innerHTML = kcHTML(d);
+        document.querySelectorAll('.chip[data-act="k-num"]').forEach(b => { const on = d.numbers.includes(Number(b.dataset.num)); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+        if (at < 0 && box && window.LdcMotion) LdcMotion.flyCopy(el, box.querySelector(`.kc-tok[data-i="${d.numbers.indexOf(n)}"]`));
         break;
       }
       case 'k-publish': {
-        const typed = ds.type === 'custom' && !!S.kingDraft.text;
-        const r = await act('k_publish', { key: st().king.key, type: ds.type, numbers: S.kingDraft.numbers, text: S.kingDraft.text });
+        const text = kcText(S.kingDraft);
+        const typed = ds.type === 'custom' && !!text;
+        const r = await act('k_publish', { key: st().king.key, type: ds.type, numbers: S.kingDraft.numbers, text });
         // 打过字：重新加载一次，避免之后摇骰子时 iPhone 弹出「撤销键入」
         if (typed && r && r.ok !== false) setTimeout(() => cleanEnter(S.code), 400);
         break;

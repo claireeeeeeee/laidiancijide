@@ -109,13 +109,19 @@ const kingClear = k => {
 const kingSetup = (mode = 'secret', round = 0) => ({ phase: 'setup', mode, round });
 function kingRound(k, king, online, advance = true) {
   if (!online.includes(king) || online.length < 2) return kingSetup(k.mode, k.round);
-  const numbered = shuffle(online.filter(id => id !== king));
+  const numbered = shuffle(online);   // 国王也有编号，可以被自己点到
   return { phase: 'command', mode: k.mode, round: k.round + Number(advance), king, key: rid(12),
     numbers: Object.fromEntries(numbered.map((id, index) => [id, index + 1])), size: numbered.length };
 }
 function kingAction(db, st, online, me, action, a) {
   const k = st.king;
   if (st.game !== 'king' || !k) return 'no_game';
+  if (action === 'k_mode') {
+    if (k.phase !== 'setup') return 'phase';
+    if (!['secret', 'public'].includes(a.mode)) return 'bad_kind';
+    st.king = { ...k, mode: a.mode };
+    return null;
+  }
   if (!k.key || a.key !== k.key) return 'phase';
 
   if (action === 'k_publish') {

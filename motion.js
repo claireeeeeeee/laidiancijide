@@ -65,6 +65,8 @@ function snap(S) {
     diceDone: dc.done || [], dicePhase: dc.phase,
     truthQ: t.phase === 'question' && t.q ? (t.q.id || t.q.text) : null,
     king: k.king, kingRound: k.round, kingPhase: k.phase,
+    kingIds: k.phase === 'command' && k.king ? ((d && d.players) || []).map(p => p.id).filter(id => id === k.king || (k.numbers || {})[id] || (s.where || {})[id] === 'king') : [],
+    kingMyNum: (k.numbers || {})[me] || null, kingNums: k.numbers || {}, meId: me, kingMode: k.mode,
     bPhase: b.phase, bRound: b.round, bVoid: !!b.void, warned: b.warned || [], bScores: b.scores || {},
     uPrev: u.phase,
     uPhase: u.phase, uRound: u.round, uAlive: u.alive || [],
@@ -641,6 +643,117 @@ function kingNew(root) {
   if (num.length) tl.fromTo(num, { rotationX: 90, scale: 1.4, transformPerspective: 500 }, { rotationX: 0, scale: 1, duration: .5, ease: 'back.out(2)', clearProps: 'transform' }, '+=.05');
   if (chips.length) tl.from(chips, { scale: 0, duration: .35, ease: 'back.out(2.5)', stagger: .05, clearProps: 'transform' }, '-=.2');
 }
+// 国王游戏开局：先亮出自己的编号，再转盘抽国王
+function kingWheel(root, c) {
+  const ids = c.kingIds, N = ids.length, step = 360 / N, win = Math.max(0, ids.indexOf(c.king)), R = 120;
+  const pt = a => [R * Math.sin(a * Math.PI / 180), -R * Math.cos(a * Math.PI / 180)].map(v => v.toFixed(2)).join(' ');
+  const short = id => { const n = [...String(helpers.pname(id) || '?')]; return n.length > 4 ? n.slice(0, 3).join('') + '…' : n.join(''); };
+  const sectors = ids.map((id, i) => {
+    const mid = (i + .5) * step;
+    return `<path d="M0 0L${pt(i * step)}A${R} ${R} 0 0 1 ${pt((i + 1) * step)}Z" class="kw-s s${N % 3 === 1 && i === N - 1 ? 1 : i % 3}${i === win ? ' win' : ''}"/>`
+      + `<text transform="rotate(${mid.toFixed(2)}) translate(0 ${-R * .64})" class="kw-t"></text>`;
+  }).join('');
+  const isKing = c.king === c.meId, mine = c.kingMyNum;
+  const el = document.createElement('div');
+  el.className = 'fx-wheel';
+  el.innerHTML = `<div class="kw-num"><small>你的编号</small><b>${mine ? mine + '号' : '？'}</b></div>
+    <div class="kw-stage">
+      <div class="kw-cards">${ids.map(id => `<div class="kw-card${id === c.meId ? ' me' : ''}"><div class="kw-in"><div class="kw-back"></div><div class="kw-front"><b>${id === c.meId ? (mine || '？') : (c.kingNums[id] || '')}</b></div></div><small></small></div>`).join('')}</div>
+      <div class="kw-wheel"><i class="kw-pin"></i><svg viewBox="-128 -128 256 256"><g class="kw-rot">${sectors}</g><circle r="15" class="kw-hub"/></svg></div>
+    </div>
+    <div class="kw-foot"><button class="btn b1 kw-go" type="button">点一下，转出国王</button>
+    <p class="kw-res"><span class="kw-crown"><svg viewBox="0 0 64 44"><path d="M2 12l14 11L32 3l16 20 14-11-5 30H7z" fill="currentColor"/></svg></span><b></b></p></div>`;
+  el.querySelectorAll('.kw-t').forEach((t, i) => { t.textContent = short(ids[i]); });
+  el.querySelectorAll('.kw-card small').forEach((t, i) => { t.textContent = ids[i] === c.meId ? '我' : helpers.pname(ids[i]); });
+  el.querySelector('.kw-res b').textContent = isKing ? '你是国王' : `${helpers.pname(c.king)}是国王`;
+  fxLayer().appendChild(el);
+  enter(root);
+  const $ = s => el.querySelector(s);
+  const num = $('.kw-num'), stage = $('.kw-stage'), wheel = $('.kw-wheel'), rot = $('.kw-rot'), res = $('.kw-res');
+  const cards = [...el.querySelectorAll('.kw-card')], myCard = $('.kw-card.me .kw-in');
+  const sfx = n => { if (window.LdcSound) LdcSound.play(n); };
+  // 发牌起点：舞台正中央（牌堆）
+  const sr = stage.getBoundingClientRect(), cx = sr.left + sr.width / 2, cy = sr.top + sr.height / 2;
+  const off = cards.map(card => { const r = card.getBoundingClientRect(); return { x: cx - (r.left + r.width / 2), y: cy - (r.top + r.height / 2) }; });
+  const end = 360 * 6 + (360 - (win + .5) * step) + (Math.random() - .5) * step * .6;
+  let last = 0;
+  gsap.set(wheel, { opacity: 0, scale: 0, rotation: -120 }); gsap.set([res, num], { opacity: 0 });
+  const go = $('.kw-go');
+  gsap.set(go, { opacity: 0 });
+  const tl = gsap.timeline();
+  // 1. 发编号：从牌堆一张张飞到每个人面前
+  cards.forEach((card, i) => {
+    tl.fromTo(card, { x: off[i].x, y: off[i].y, rotation: (i % 2 ? 1 : -1) * (8 + i * 3), opacity: 0, scale: .7 },
+      { x: 0, y: 0, rotation: 0, opacity: 1, scale: 1, duration: .42, ease: 'power3.out' }, .15 + i * .13)
+      .call(() => sfx('draw'), null, .15 + i * .13);
+  });
+  // 2. 翻开自己的牌
+  if (myCard) {
+    tl.to(myCard, { rotationY: 180, duration: .5, ease: 'back.out(1.6)' }, '+=.25')
+      .call(() => sfx('turn'), null, '<.15')
+      .to($('.kw-card.me'), { y: -10, scale: 1.12, duration: .3, ease: 'power2.out' }, '<');
+  }
+  // 公开编号：翻完自己的，再把别人的也一张张翻开
+  const others = [...el.querySelectorAll('.kw-card:not(.me) .kw-in')];
+  if (c.kingMode === 'public' && others.length) {
+    tl.addLabel('others', '+=.55').to(others, { rotationY: 180, duration: .45, ease: 'back.out(1.6)', stagger: .18 }, 'others');
+    others.forEach((_, i) => tl.call(() => sfx('turn'), null, `others+=${(i * .18 + .1).toFixed(2)}`));
+  }
+  // 3. 编号收成小牌挂在上面，其余牌收进中间，直接变成转盘
+  tl.to(num, { opacity: 1, duration: .3 }, '+=.7')
+    .from(num, { y: 30, scale: .6, duration: .4, ease: 'back.out(2)' }, '<')
+    .to(cards, { x: (i) => off[i].x, y: (i) => off[i].y, scale: .2, rotation: (i) => (i % 2 ? 90 : -90), opacity: 0, duration: .38, ease: 'power2.in', stagger: .03 }, '<')
+    .to(wheel, { opacity: 1, scale: 1, rotation: 0, duration: .5, ease: 'back.out(1.6)' }, '-=.12')
+  // 4. 每个人都要自己点一下才转：转盘轻轻晃，按钮弹出来
+    .fromTo(go, { opacity: 0, y: 16, scale: .8 }, { opacity: 1, y: 0, scale: 1, duration: .4, ease: 'back.out(2)' })
+    .call(() => {
+      tl.pause();
+      el.classList.add('wait');
+      idle = gsap.to(rot, { rotation: 6, svgOrigin: '0 0', duration: .5, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+    });
+  let idle = null, spun = false;
+  function spin() {
+    if (spun) return; spun = true;
+    if (idle) idle.kill();
+    el.classList.remove('wait');
+    sfx('draw');
+    gsap.timeline({ onComplete: () => el.remove() })
+      .to(go, { opacity: 0, scale: .8, duration: .2 })
+      .to(rot, { rotation: end, svgOrigin: '0 0', duration: 3.6, ease: 'power4.out', onUpdate() {
+        const i = Math.floor(gsap.getProperty(rot, 'rotation') / step);
+        if (i !== last) { last = i; sfx('tick'); }
+      } }, '<')
+      .call(() => { $('.kw-s.win').classList.add('lit'); sfx('reveal'); })
+      .fromTo(res, { opacity: 0, scale: 2.2 }, { opacity: 1, scale: 1, duration: .4, ease: 'back.out(2)' })
+      .from($('.kw-crown'), { y: -50, rotation: -20, duration: .6, ease: 'bounce.out' }, '<')
+      .to(el, { opacity: 0, duration: .35 }, '+=1.3')
+      .call(() => kingNew(root), null, '<');
+  }
+  go.addEventListener('click', spin);
+  wheel.addEventListener('click', () => { if (el.classList.contains('wait')) spin(); });
+}
+// 国王拼句子：号码复制一份飞进句子的空位（back = 从句子飞回号码）
+function flyCopy(from, to, back) {
+  if (!from || !to) return;
+  if (window.LdcSound) LdcSound.play(back ? 'turn' : 'draw');
+  if (!on()) return;
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+  const c = from.cloneNode(true);
+  c.removeAttribute('data-act');
+  c.className = 'kc-tok fx-fly';
+  Object.assign(c.style, { position: 'fixed', left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px', margin: 0, boxSizing: 'border-box', opacity: 1, transform: 'none' });
+  fxLayer().appendChild(c);
+  if (!back) gsap.set(to, { opacity: 0 });
+  const dx = b.left - a.left + (b.width - a.width) / 2, dy = b.top - a.top + (b.height - a.height) / 2;
+  gsap.timeline({ onComplete: () => {
+    c.remove();
+    if (!back) gsap.fromTo(to, { opacity: 1, scale: 1.3 }, { scale: 1, duration: .35, ease: 'back.out(3)', clearProps: 'transform,opacity' });
+  } })
+    .to(c, { x: dx, duration: .5, ease: 'power2.inOut' })
+    .to(c, { y: dy, duration: .5, ease: back ? 'back.in(1.4)' : 'back.out(1.4)' }, 0)
+    .to(c, { scale: 1.2, rotation: back ? -6 : 6, duration: .25, ease: 'power1.out', yoyo: true, repeat: 1 }, 0)
+    .to(c, { opacity: back ? 0 : 1, duration: .15 }, .38);
+}
 function stamp(el, tl, at) {
   if (!el) return;
   tl.from(el, { scale: 2.6, rotation: -10, opacity: 0, duration: .4, ease: 'power4.in', transformOrigin: '30% 60%', clearProps: CLEAR }, at);
@@ -753,6 +866,7 @@ function special(p, c, root) {
   if (c.game === 'truth' && c.truthQ && c.truthQ !== (sameGame ? p.truthQ : null)) {
     const card = $1(root, 'main.screen > .qcard'); enter(root, [card]); shuffleDraw(card); return true;
   }
+  if (c.game === 'king' && c.kingPhase === 'command' && sameGame && p.kingPhase === 'setup' && c.kingIds.length > 1) { kingWheel(root, c); return true; }
   if (c.game === 'king' && c.kingPhase === 'command' && (!sameGame || p.king !== c.king || p.kingRound !== c.kingRound || p.kingPhase === 'setup')) { kingNew(root); return true; }
   if (c.game === 'king' && c.kingPhase === 'challenge' && sameGame && p.kingPhase !== 'challenge') {
     const card = $1(root, 'main.screen > .qcard'); enter(root, [card]); cardDraw(card, .1); return true;
@@ -976,6 +1090,6 @@ function modal(el) {
 }
 
 drawFrom();
-window.LdcMotion = { meFrom, avSwap, captureFrom, skinSwap, scoreBubble, init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
+window.LdcMotion = { flyCopy, meFrom, avSwap, captureFrom, skinSwap, scoreBubble, init(h) { helpers = { ...helpers, ...h }; }, run, typed, overlayRun, toast, pulse, shake: shakeEl, modal,
   markGame, voteStamp, doorClose, doorOpen, warnRect, warnMove, warnSend, aimIn };
 })();

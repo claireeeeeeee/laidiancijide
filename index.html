@@ -17,8 +17,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- 字体不阻塞页面：加载不到（比如国内网络）就用系统字体 -->
-<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@700;900&display=swap">
-<link rel="stylesheet" href="style.css?v=50">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="fonts/xiaowei.css?v=1">
+<link rel="stylesheet" href="style.css?v=51">
 <link rel="stylesheet" href="install-guide.css?v=1">
 <link rel="stylesheet" href="drawing.css?v=2">
 <script>
@@ -36,7 +37,7 @@
     // 刚从首页输入房间号进来：先把字体表加载好再画第一帧，格子里的数字不会先变成别的字体再跳回来
     try {
       if (sessionStorage.getItem('ldc_enter_from' + (player ? '_p' + player : '')))
-        document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@700;900&display=swap">');
+        document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap">');
     } catch (e) {}
   })();
 </script>
@@ -73,12 +74,12 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="account-core.js?v=3"></script>
-<script src="api.js?v=35"></script>
-<script src="sounds.js?v=4"></script>
+<script src="api.js?v=37"></script>
+<script src="sounds.js?v=5"></script>
 <script src="install-guide.js?v=1"></script>
 <script src="push.js?v=1"></script>
 <script src="vendor/gsap.min.js?v=3.12.5"></script>
-<script src="motion.js?v=36"></script>
-<script src="app.js?v=70"></script>
+<script src="motion.js?v=46"></script>
+<script src="app.js?v=74"></script>
 </body>
 </html>

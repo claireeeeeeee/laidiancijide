@@ -122,6 +122,10 @@ const cues = {
     tone(at, 523, 0.095, 0.13, 'triangle');
     tone(at + 0.07, 659, 0.13, 0.11, 'triangle');
   },
+  // 转盘咔哒
+  tick(at) {
+    rattle(at, 3200, 0.09);
+  },
   // 拍黄牌：一声闷响加一下脆的
   slam(at) {
     synth(at, 150, 0.22, 0.32, 'sine', { to: 42, glide: 0.18 });

@@ -478,7 +478,7 @@ begin
   if p_king is null or not (p_online ? p_king) or jsonb_array_length(p_online) < 2 then
     return public._ldc_king_setup(k->>'mode', round_no);
   end if;
-  numbered := public._ldc_shuffle(public._ldc_del(p_online, p_king));
+  numbered := public._ldc_shuffle(p_online);   -- 国王也有编号，可以被自己点到
   select jsonb_object_agg(id, n) into numbers
     from jsonb_array_elements_text(numbered) with ordinality as t(id, n);
   return jsonb_build_object('phase', 'command', 'mode', k->>'mode',
@@ -498,6 +498,12 @@ declare
   q jsonb; txt text; next_king text; eligible jsonb; choice text;
 begin
   if st->>'game' is distinct from 'king' or k is null then return '{"error":"no_game"}'; end if;
+  -- 准备页的「编号 秘密/公开」：谁改都同步给所有人
+  if action = 'k_mode' then
+    if k->>'phase' is distinct from 'setup' then return '{"error":"phase"}'; end if;
+    if a->>'mode' is null or a->>'mode' not in ('secret', 'public') then return '{"error":"bad_kind"}'; end if;
+    return jsonb_build_object('state', jsonb_set(st, '{king}', k || jsonb_build_object('mode', a->>'mode')));
+  end if;
   if k->>'key' is null or k->>'key' is distinct from a->>'key' then return '{"error":"phase"}'; end if;
 
   if action = 'k_publish' then
