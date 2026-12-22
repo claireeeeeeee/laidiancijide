@@ -279,7 +279,7 @@ async function join(room,name) {
   code=room; token=key; data=null; lastResponse=0; settingForm=false; history=null; shown='';
   if (mock) {
     storage.set(tokenKey(code),key);
-    if (name) storage.set('ldc_name',name);
+    if (name) storage.set('ldc_name'+PS,name);
   }
   url.searchParams.set('r',code);
   url.searchParams.delete('lobby');
@@ -642,7 +642,7 @@ async function boot() {
   if (code && url.searchParams.has('lobby')) {
     const lobbyToken=storage.get('ldc_tok_'+code+PS);
     if (!mock || lobbyToken) {
-      const out=await api('lobby',{lobby_token:lobbyToken});
+      const out=await api('lobby',mock?{lobby_token:lobbyToken,nickname:storage.get('ldc_name'+PS)}:{lobby_token:lobbyToken});
       if (out.ok) await join(code,out.nickname);
       else notify(out.error);
     }
