@@ -3,7 +3,7 @@
 const key='ldc_site_session';
 const cfg=window.LDC_CONFIG || {};
 const read=()=>localStorage.getItem(key);
-const state={user:null};
+const state={user:null,avatar:''};
 function save(token) {
   if (token) localStorage.setItem(key,token);
   else localStorage.removeItem(key);
@@ -27,7 +27,7 @@ async function account(action,args={}) {
   if (!out.token && requestedToken!==read()) return {ok:false,error:'account_changed'};
   if (out.ok && out.user) state.user=out.user;
   if (out.ok && out.token) save(out.token);
-  if ((out.ok && action==='logout') || out.error==='account_required') { save(null); state.user=null; }
+  if ((out.ok && action==='logout') || out.error==='account_required') { save(null); state.user=null; state.avatar=''; }
   return out;
 }
 function pageURL(redirect=false) {
@@ -39,7 +39,26 @@ function pageURL(redirect=false) {
 function requireLogin() { location.replace(pageURL(true)); }
 async function load() {
   if (!read()) return {ok:false,error:'account_required'};
-  return account('me');
+  const [out]=await Promise.all([account('me'),loadAvatar()]);
+  return out;
+}
+// 头像：跟着账号走。'e:🐱' 是图案，data:image 是照片，没有就用名字第一个字
+const AV_PIC=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const AV_EMO=['🐱','🐶','🦊','🐼','🐰','🐻','🐯','🐸','🐧','🦄','🐙','🦖','🍓','🍑','🥑','🍩','🌈','🔥','⚡','🌙','⭐','🍀','🎲','👻'];
+const escHTML=v=>String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function avatarHTML(value,name,cls='',tag='i',attrs='') {
+  const a=value || '';
+  if (AV_PIC.test(a)) return `<${tag} class="${cls} av-pic" style="background-image:url('${a}')"${attrs}></${tag}>`;
+  const emo=a.startsWith('e:') && AV_EMO.includes(a.slice(2));
+  return `<${tag} class="${cls}${emo?' av-emo':''}"${attrs}>${escHTML(emo?a.slice(2):[...(name || '')][0] || '?')}</${tag}>`;
+}
+const avatar=(action,args={})=>rpc('ldc_account_avatar',{p_token:read(),p_action:action,p_args:args});
+// 自己的头像；拿不到就先用名字第一个字，不影响登录
+async function loadAvatar() {
+  const requestedToken=read();
+  const out=await avatar('me');
+  if (requestedToken===read() && out && out.ok) state.avatar=out.avatar || '';
+  return state.avatar;
 }
 function scoped(kind,code,action,args={}) {
   const requestedToken=read();
@@ -61,5 +80,5 @@ const review=(key,action,id=null)=>rpc('ldc_question_review',{p_key:key,p_action
 window.addEventListener('storage',event=>{
   if (event.key===key && state.user && !document.querySelector('#account-page')) location.reload();
 });
-window.LdcAccount={state,account,load,requireLogin,pageURL,scoped,admin,question,review};
+window.LdcAccount={state,account,load,requireLogin,pageURL,scoped,admin,question,review,avatar,loadAvatar,avatarHTML,AV_EMO};
 })();

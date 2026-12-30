@@ -52,8 +52,8 @@ function entries(list) {
     ${r.game_id?`<dt>对局</dt><dd>${esc(r.game_id)}</dd>`:''}
     <dt>变化前</dt><dd>${r.before_balance} 分</dd><dt>变化后</dt><dd>${r.after_balance} 分</dd></dl></details>`).join(''):'<p class="note">没有符合条件的记录。</p>';
 }
-function identity(u) {
-  return `<div class="account-name"><span class="account-avatar" aria-hidden="true">${esc([...u.nickname][0])}</span>
+function identity(u,own=false) {
+  return `<div class="account-name">${A.avatarHTML(own?A.state.avatar:'',u.nickname,'account-avatar','span',' aria-hidden="true"')}
     <h1 class="h-title disp">${esc(u.nickname)}</h1></div>
     <div class="account-stats"><span><b>${u.balance}</b>当前积分</span>
     <span><b>${u.games}</b>游戏场次</span><span><b>${u.types}</b>游戏种类</span></div>`;
@@ -62,7 +62,7 @@ const selectOpts=(options,value)=>options.map(([k,v])=>`<option value="${esc(k)}
 function profileHTML() {
   if (!profile) return title('个人资料')+'<p class="note">正在读取资料。</p>';
   const u=profile.user;
-  return identity(u)+ `<div class="qcard"><h2>最近积分变化</h2>${entries(profile.ledger.items.slice(0,5))}
+  return identity(u,true)+ `<div class="qcard"><h2>最近积分变化</h2>${entries(profile.ledger.items.slice(0,5))}
     ${button('ledger','查看全部积分记录')}</div>
     <div class="qcard"><h2>最近游戏</h2>
     ${u.last_game?`<p>最近一次 ${esc(date(u.last_game))}</p>`:''}
@@ -221,7 +221,7 @@ async function readLedger(more=false) {
   ledger=out; items=more?items.concat(out.items):out.items; view='ledger'; render();
 }
 async function readProfile() {
-  const out=await A.account('profile');
+  const [out]=await Promise.all([A.account('profile'),A.loadAvatar()]);
   if (!out.ok) return fail(out);
   profile=out; view='profile'; render();
 }

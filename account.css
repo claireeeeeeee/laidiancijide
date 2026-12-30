@@ -9,6 +9,7 @@
 .account-app input,.account-app select,.account-app textarea{min-width:0;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--well);color:var(--ink);font:inherit;font-size:16px}
 .account-actions,.account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .account-name{display:flex;align-items:center;gap:12px;overflow-wrap:anywhere}
+.account-avatar.av-emo{font-size:28px}
 .account-avatar{display:grid;place-items:center;width:46px;aspect-ratio:1;border-radius:50%;background:var(--a2);color:var(--on-a2);font-size:22px;font-weight:800;flex:none}
 .account-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .account-stats span{padding:10px 3px;border-radius:10px;text-align:center;background:var(--well);font-size:12px;color:var(--muted)}

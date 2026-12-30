@@ -133,16 +133,10 @@ function setSkin(k) {
 }
 const skinBtn = () => `<button class="icon-btn round" data-act="skin" aria-label="皮肤和音效设置" aria-haspopup="true"><span class="skin-dot"></span></button>`;
 const profileLink = () => !A.MOCK && Account.state.user
-  ? `<a class="icon-btn player-profile-link" href="${esc(Account.pageURL())}" title="${esc(Account.state.user.nickname)}"><span class="player-profile-avatar" aria-hidden="true">${esc([...Account.state.user.nickname][0])}</span>个人中心</a>` : '';
+  ? `<a class="icon-btn player-profile-link" href="${esc(Account.pageURL())}" title="${esc(Account.state.user.nickname)}">${Account.avatarHTML(Account.state.avatar, Account.state.user.nickname, 'player-profile-avatar', 'span', ' aria-hidden="true"')}个人中心</a>` : '';
 // 头像：跟着名字走。'e:🐱' 是图案，data:image 是照片，没有就用名字第一个字
-const AV_PIC = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-const AV_EMO = ['🐱', '🐶', '🦊', '🐼', '🐰', '🐻', '🐯', '🐸', '🐧', '🦄', '🐙', '🦖', '🍓', '🍑', '🥑', '🍩', '🌈', '🔥', '⚡', '🌙', '⭐', '🍀', '🎲', '👻'];
-function avHTML(name, cls = '', tag = 'i', attrs = '') {
-  const a = (S.avatars || {})[name] || '';
-  if (AV_PIC.test(a)) return `<${tag} class="${cls} av-pic" style="background-image:url('${a}')"${attrs}></${tag}>`;
-  const emo = a.startsWith('e:') && AV_EMO.includes(a.slice(2));
-  return `<${tag} class="${cls}${emo ? ' av-emo' : ''}"${attrs}>${esc(emo ? a.slice(2) : [...(name || '')][0] || '?')}</${tag}>`;
-}
+const AV_EMO = Account.AV_EMO;
+const avHTML = (name, cls = '', tag = 'i', attrs = '') => Account.avatarHTML((S.avatars || {})[name], name, cls, tag, attrs);
 // 房间里有人进出、或者有人说换了头像：重新拿一次大家的头像
 let avKey = '', avBusy = false;
 async function loadAvatars(force) {
@@ -173,6 +167,7 @@ async function saveAvatar(av) {
   const r = await A.setAvatar(S.code, S.token, av);
   if (!r || r.ok === false) { toast(ERR[r && r.error] || '出错了'); return; }
   S.avatars = { ...S.avatars }; if (av) S.avatars[my.name] = av; else delete S.avatars[my.name];
+  Account.state.avatar = av || '';
   A.say(S.code, 'avatar', { name: my.name });
   S.sheet = null; renderOverlay(); render();
   const el = app.querySelector('.me-av > i');

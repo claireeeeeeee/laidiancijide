@@ -15,6 +15,8 @@ a.draw-home{text-decoration:none;color:inherit}
 .draw-actions .btn{flex:1 1 130px}
 .draw-roster{display:grid;gap:5px}
 .draw-roster .row{min-height:43px}
+.draw-avatar{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--a2);color:var(--on-a2);font-size:14px;font-style:normal;font-weight:800;flex:none}
+.draw-avatar.av-emo{font-size:18px}
 .draw-roster .chip[disabled]{opacity:.65}
 .draw-color{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--player-color);flex:none}
 .draw-board{display:block;width:min(100%,490px);aspect-ratio:1;margin-inline:auto;background:#fffdf8;border-radius:16px;border:2px solid var(--line);box-shadow:var(--shadow)}

@@ -73,6 +73,25 @@ const board = () => '<canvas id="draw-board" class="draw-board" width="1000" hei
 const current = () => data?.phase==='draw' ? data.players[data.turn % data.players.length] : null;
 const ownsTurn = () => Boolean(current() && current().id===data.me && data.drawing_session && !document.hidden);
 const palette = index => COLORS[index % COLORS.length];
+// 头像：正式模式问服务器，测试页读模拟大厅里存的
+let avatars = {}, avatarKey = '', avatarBusy = false;
+const face = name => Account.avatarHTML(avatars[name],name,'draw-avatar','i',' aria-hidden="true"');
+async function loadAvatars() {
+  const key = data ? code + '|' + data.players.map(p => p.name).sort().join('|') : '';
+  if (!key || key===avatarKey || avatarBusy) return;
+  avatarKey = key; avatarBusy = true;
+  try {
+    let next = {};
+    if (mock) next = JSON.parse(storage.get('ldc_mock_db_v1') || '{}').avatars || {};
+    else {
+      const out = await Account.avatar('draw',{code});
+      if (out.error==='network' || out.error==='server') avatarKey = '';
+      if (!out.ok) return;
+      next = out.avatars || {};
+    }
+    if (JSON.stringify(next)!==JSON.stringify(avatars)) { avatars = next; if (data) render(); }
+  } catch {} finally { avatarBusy = false; }
+}
 const dot = index => `<span aria-hidden="true" class="draw-color" style="--player-color:${palette(index)}"></span>`;
 // 上面的小字只放游戏名和人数，不放房间号
 const header = (title,note='') => { const k = title===NAME ? note : NAME + (note ? ` · ${note}` : ''); return `${k?`<div class="draw-kicker">${k}</div>`:''}<h1 class="h-title disp draw-title">${title}</h1>`; };
@@ -118,7 +137,7 @@ function roster() {
       else if (p.online) status = '等待中';
     }
     if (d.phase==='discuss' && p.online) status=d.agreed.includes(p.id)?'同意投票':'讨论中';
-    return `<div class="row" data-pid="${esc(p.id)}">${d.phase==='lobby'?'':dot(i)}<span class="who">${esc(p.name)}${p.id===d.me?'（我）':''}</span><span class="st">${status}</span></div>`;
+    return `<div class="row" data-pid="${esc(p.id)}">${d.phase==='lobby'?'':dot(i)}${face(p.name)}<span class="who">${esc(p.name)}${p.id===d.me?'（我）':''}</span><span class="st">${status}</span></div>`;
   }).join('')}</div>`;
 }
 function historyHTML() {
@@ -159,7 +178,7 @@ function voteHTML() {
   return header(d.ballot===2?'平票重投':'谁是空白画家？') + board() + topicHTML() +
     `<div class="list draw-roster">${d.players.filter(p=>d.targets.includes(p.id)||p.id===d.me).map(p=>
       `<button type="button" class="row" data-draw="pick" data-player="${esc(p.id)}" aria-pressed="${p.id===selected}" ${voted||p.id===d.me?'disabled':''}>
-      ${dot(d.players.indexOf(p))}<span class="who">${esc(p.name)}${p.id===d.me?'（我）':''}</span>
+      ${dot(d.players.indexOf(p))}${face(p.name)}<span class="who">${esc(p.name)}${p.id===d.me?'（我）':''}</span>
       ${d.votes?`<span class="st">${Object.values(d.votes).filter(id=>id===p.id).length} 票</span>`:''}</button>`).join('')}</div>
     ${voted||!eligible?`<p class="note">${voted?'已投票，等待其他玩家。':'这轮没有可投的候选人。'}</p>`:btn('vote','提交投票','b1',!selected)}
     <p class="note">已投票 ${d.voted.length} 人</p>`;
@@ -169,7 +188,7 @@ function resultHTML(r,old=false) {
     ? `<details><summary>${title}</summary>${Object.entries(map).map(([v,t])=>`<p class="note">${esc(r.map[v])} → ${esc(r.map[t])}</p>`).join('')}</details>`:'';
   return header(r.caught?'普通玩家获胜':'空白画家获胜') +
     `<div class="draw-topic"><strong>${esc(r.topic)}</strong> · 空白画家是 ${esc(r.map[r.blank])}</div>` + board() +
-    `<div class="list draw-roster">${r.order.map((id,i)=>`<div class="row" data-pid="${esc(id)}">${dot(i)}<span class="who">${esc(r.map[id])}</span>
+    `<div class="list draw-roster">${r.order.map((id,i)=>`<div class="row" data-pid="${esc(id)}">${dot(i)}${face(r.map[id])}<span class="who">${esc(r.map[id])}</span>
        <span class="st">${(r.strokes||strokes).filter(s=>s.player===id).length} 笔 · ${r.scores[id]||0} 票</span></div>`).join('')}</div>
      ${votes(r.first_votes,'首轮投票')}${votes(r.votes,'本轮投票')}
      <div class="draw-actions">${btn('replay','回放画作')}${btn('save','保存 PNG')}</div>
@@ -200,7 +219,7 @@ function screen() {
 function render(force=false) {
   if (!data) { if (!shown || force) { renderLanding(); shown='entry'; } return; }
   const d = data;
-  const signature = JSON.stringify([d.phase,d.game,d.turn,d.ballot,d.voted,d.votes,d.players,d.seen,d.agreed,d.settings,d.drawing_session,d.history?.map(h=>h.game),history?.game,settingForm,selected]);
+  const signature = JSON.stringify([d.phase,d.game,d.turn,d.ballot,d.voted,d.votes,d.players,d.seen,d.agreed,d.settings,d.drawing_session,d.history?.map(h=>h.game),history?.game,settingForm,selected,avatars]);
   const editing = settingForm && page.querySelector('#draw-settings');
   if (!replay && (force || shown!==signature) && (livePointer===null || !page.querySelector('#draw-board')) && (!editing || force || d.phase!=='lobby')) {
     const opened = page.querySelector('.draw-history')?.open;
@@ -235,6 +254,7 @@ function accept(out) {
   data=out;
   if (out.history_result) history=out.history_result;
   render();
+  loadAvatars();
 }
 function tick() {
   const timerEl=$('.draw-timer');
@@ -621,7 +641,7 @@ async function boot() {
     if (!identity.ok) { Account.requireLogin(); return; }
     const profile=$('#draw-profile');
     profile.title=identity.user.nickname;
-    profile.querySelector('.player-profile-avatar').textContent=[...identity.user.nickname][0];
+    profile.querySelector('.player-profile-avatar').outerHTML=Account.avatarHTML(Account.state.avatar,identity.user.nickname,'player-profile-avatar','span',' aria-hidden="true"');
     profile.href=Account.pageURL();
     profile.hidden=false;
   }

@@ -42,11 +42,12 @@ function renamed(page, oldName) {
   const avatar = $1(page, '.account-avatar'), name = $1(page, '.account-name h1');
   if (!avatar || !name) return;
   const newChar = avatar.textContent, newName = name.textContent;
-  avatar.textContent = [...oldName][0] || '';
+  const letter = !avatar.matches('.av-pic,.av-emo');   // 换过头像的，改名字时头像不变
+  if (letter) avatar.textContent = [...oldName][0] || '';
   name.textContent = oldName;
   gsap.timeline()
     .to(avatar, { rotationY: 90, duration: .2, ease: 'power1.in', transformPerspective: 400 })
-    .add(() => { avatar.textContent = newChar; })
+    .add(() => { if (letter) avatar.textContent = newChar; })
     .to(avatar, { rotationY: 360, duration: .45, ease: 'back.out(2)' })
     .set(avatar, { clearProps: 'transform' })
     .to(name, { opacity: 0, y: -10, duration: .18, ease: 'power1.in' }, .05)
