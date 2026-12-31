@@ -48,6 +48,7 @@
 .wolf-app .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;margin-bottom:10px}
 .hd h2{font-size:28px}
+.hb{display:flex;gap:8px;flex:none}.hd .icon-btn{flex:none}
 .mode{display:grid;gap:14px;margin:auto 0}
 .mode button{display:grid;gap:4px;justify-items:center;padding:30px 18px;border-radius:22px;border:1.5px solid var(--line);background:var(--surface-solid);color:var(--ink)}
 .mode button b{font:400 38px/1.1 var(--disp)}
@@ -58,6 +59,10 @@
 /* 翻开前后、六种身份都一样高，字多就在卡里往下滑 */
 .wcard{height:calc(100dvh - 216px);min-height:380px;max-height:720px;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .wcard.open{align-content:start;gap:8px;padding:22px 20px}.wcard.open .nm{font-size:52px}
+/* 插画和牌背：底色跟图一样，图比牌窄时看不出接缝 */
+.art{display:block;flex:none;width:168px;aspect-ratio:1;border-radius:18px;background:#120d24 url(icons/wolf-roles.webp?v=1) 0 0/300% 200%}
+.wcard.shut,.idc .back{background:#110a23 url(icons/wolf-back.webp?v=1) center/contain no-repeat;color:#cfc8ee;align-content:end;padding-bottom:26px}
+.wcard.shut .note{color:inherit;margin:0}
 .how{display:grid;gap:7px;width:100%;text-align:left;font-size:15px;line-height:1.55;margin-top:6px}
 .how .who{padding-bottom:4px}.how b{font:400 20px/1.2 var(--disp);margin-top:8px;color:var(--a3)}
 .how .li{position:relative;padding-left:15px}.how .li::before{content:"";position:absolute;left:2px;top:.68em;width:5px;height:5px;border-radius:50%;background:var(--muted)}
@@ -77,14 +82,27 @@
 .idc ul{margin-top:16px;overflow:auto}.idc li{list-style:none;display:grid;grid-template-columns:76px 1fr auto;align-items:center;gap:10px;min-height:46px;border-top:1px solid var(--line);font-size:16px}
 .idc li span{color:var(--muted);font-size:14px}.idc li em{font-style:normal}
 .idc .link{margin-top:auto;align-self:center}
-.idc .back{flex:1;display:grid;place-items:center;align-content:center;gap:14px;color:var(--muted);cursor:pointer;background:none;border:0;font:inherit}
+.idc .back{flex:1;display:grid;place-items:center;align-content:end;gap:14px;cursor:pointer;border:0;border-radius:18px;font:inherit}
+.who1{display:flex;align-items:center;gap:16px}.who1 .art{width:112px}
+/* 结算：赢=月光照亮，输=暗下来 */
+.fin{border-radius:26px;margin-bottom:14px;overflow:hidden;text-align:center;background:#1b1436;color:#cfc8ee;border:1.5px solid #3b3166}
+.fin .pic{display:block;aspect-ratio:738/482;background:url(icons/wolf-results.webp?v=1) 0 0/200% 200%}
+.fin>div{padding:14px 18px 20px}
+.fin h2,.god.set .fin h2{font-size:clamp(60px,18vw,88px);line-height:1.1}
+.fin p{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;font-size:17px;margin-top:4px}
+.fin h2.side{font-size:clamp(48px,14vw,60px);white-space:nowrap}.god.set .fin h2.side{font-size:clamp(44px,7.4vw,88px)}
+.fin.win{background:#f0e2b6;border-color:#f0e2b6;color:#4a3b78}.fin.win h2{color:#2a2450}
+.fin.lose h2{color:#8f86c9}
+.god[data-m=pl] .fin,.god[data-m=pp] .fin,.god[data-m=hl] .fin{display:grid;grid-template-columns:min(46%,480px) 1fr;align-items:center}
+.god[data-m=hl] .fin{grid-template-columns:200px 1fr}.god.set[data-m=hl] .fin h2.side{font-size:44px}
+.w9.self{background:var(--a3);color:var(--on-a3)}.w9.self small,.w9.self b{color:inherit}
 /* 复盘 */
 .who9{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .w9{border-radius:14px;border:1px solid var(--line);background:var(--surface-solid);padding:9px 6px;text-align:center;font-size:14px;overflow:hidden}.w9 b{font:400 23px/1.1 var(--disp);margin-right:5px}.w9.wolf{border-color:var(--a1);border-width:2px}.w9 small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .rv{display:grid;gap:10px;margin-bottom:14px}
 .rv details{border-radius:14px;border:1px solid var(--line);background:var(--surface);padding:11px 15px}
 .rv summary{font:400 20px/1.3 var(--disp);cursor:pointer}
-.rv ul{margin-top:6px;padding:0}.rv li{list-style:none;display:flex;justify-content:space-between;gap:12px;font-size:15px;padding:5px 0}.rv li span{color:var(--muted);text-align:right}
+.rv ul{margin-top:6px;padding:0}.rv li{list-style:none;display:grid;grid-template-columns:max-content 1fr;gap:12px;font-size:15px;padding:5px 0}.rv li span{color:var(--muted);text-align:right}
 /* 票型 */
 .ballot{display:grid;align-content:start;min-height:0;overflow:auto}
 .bl{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}

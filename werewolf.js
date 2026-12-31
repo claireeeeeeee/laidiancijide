@@ -27,13 +27,13 @@ function howto(role) {
   const night = {
     wolf:['听到「狼人请行动」后行动。可以抬头，用手势和队友商量，不要出声', '点座位投票，选今晚要刀的人。意见不同可以各投各的，得票最多的人被刀', '平票时，从票数最高的人里随机刀一个', '没投算弃票。狼人全都没投，就随机刀一个好人', '点「空刀」表示今晚不刀人，同样算一票'],
     villager:['夜里没有行动。请一直看着手机，别让人看出你是平民', '可以点座位给人做记号，只有你看得到'],
-    seer:['听到「预言家请行动」后，点一个座位再点「确认」，立刻看到对方是好人还是狼人', '确认后不能改，同一个人不能查两次。没选就是不查', '之前的查验结果都记在「我的身份」里'],
-    witch:['听到「女巫请行动」后，手机会显示今晚谁倒下', '用「解药」救下这个人，或者用「毒药」选一个人毒掉，再点「确认」。确认后不能改', r.two_potions ? '同一晚可以用两瓶药' : '一晚最多用一瓶药', { first:'只有第一夜能救自己', always:'每晚都能救自己', never:'不能救自己' }[r.self_save], ...(r.see_after ? [] : ['解药用掉后，不再显示谁倒下'])],
+    seer:['听到「预言家请行动」后，点一个座位再点「确认」，立刻看到对方是好人还是狼人', '确认后不能改，同一个人不能查两次', '时间到了还没点「确认」，就按选中的人算。没选就是不查', '之前的查验结果都记在「我的身份」里'],
+    witch:['听到「女巫请行动」后，手机会显示今晚谁倒下', '用「解药」救下这个人，或者用「毒药」选一个人毒掉，再点「确认」。确认后不能改', '时间到了还没点「确认」，就按选中的算。没选就是不用药', r.two_potions ? '同一晚可以用两瓶药' : '一晚最多用一瓶药', { first:'只有第一夜能救自己', always:'每晚都能救自己', never:'不能救自己' }[r.self_save], ...(r.see_after ? [] : ['解药用掉后，不再显示谁倒下'])],
     hunter:['听到「猎人请确认状态」后，看今晚能不能开枪。被毒死不能开枪', `出局后，手机会问要不要发动技能。点「发动技能」，选一个座位再点「开枪」，带走对方。${r.skill_secs} 秒内没选就是不发动`],
-    guard:['听到「守卫请行动」后，点一个座位再点「确认」。确认后不能改', '守护能挡住狼人的刀，挡不住女巫的毒药', r.guard_self ? '可以守自己' : '不能守自己', ...(r.guard_repeat ? [] : ['不能连续两晚守同一个人']), '没选就是空守']
+    guard:['听到「守卫请行动」后，点一个座位再点「确认」。确认后不能改', '守护能挡住狼人的刀，挡不住女巫的毒药', r.guard_self ? '可以守自己' : '不能守自己', ...(r.guard_repeat ? [] : ['不能连续两晚守同一个人']), '时间到了还没点「确认」，就按选中的人算。没选就是空守']
   }[role];
   const who = { wolf:side ? '狼人阵营。平民全部出局，或者有技能的好人全部出局，就获胜' : '狼人阵营。好人全部出局就获胜', villager:good, seer:good, witch:good, hunter:good, guard:good }[role];
-  const day = [r.talk === 'free' ? '自由讨论，一起找出狼人' : '轮到你时发言，说完点「我说完了」', '投票时点一个座位，再点「确认投票」。不想投就点「弃票」', ...(r.roles.hunter > 0 && role !== 'hunter' ? ['出局后，手机会问要不要发动技能，点「不发动」就行'] : []), ...(role === 'wolf' ? ['发言阶段可以自爆：打开「我的身份」点「自爆」，你立刻出局，直接天黑'] : [])];
+  const day = [r.talk === 'free' ? '自由讨论，一起找出狼人' : '轮到你时发言，说完点「我说完了」', '投票时点一个座位，再点「确认投票」。不想投就点「弃票」', '时间到了还没点「确认投票」，就按选中的人算', ...(r.roles.hunter > 0 && role !== 'hunter' ? ['出局后，手机会问要不要发动技能，点「不发动」就行'] : []), ...(role === 'wolf' ? ['发言阶段可以自爆：打开「我的身份」点「自爆」，你立刻出局，直接天黑'] : [])];
   const list = (t, a) => `<b>${t}</b>${a.map(x => `<span class="li">${x}</span>`).join('')}`;
   return `<span class="how"><span class="who">${who}</span>${list('夜里', night)}${list('白天', day)}</span>`;
 }
@@ -74,10 +74,36 @@ function accept(out) {
   if (data && out.now < data.now) return;   // 慢回来的旧消息
   // 换阶段就盖上身份牌、清掉没提交的选择；同一轮里只是换人发言，不打断正在看的牌和笔记
   const same = data && out.game === data.game && out.phase === data.phase && SPEECH.includes(out.phase);
-  if (!data || (out.step !== data.step && !same)) { data = out; ui = fresh(); } else { if (out.step !== data.step) ui.boom = false; data = out; }
+  if (!data || (out.step !== data.step && !same)) { data = out; ui = fresh(); undraft(); } else { if (out.step !== data.step) ui.boom = false; data = out; }
   offset = out.now - Date.now(); screen = 'room'; lost = false;
   if (isGod) host();
-  render();
+  render(); draft();
+}
+// 选中就先告诉服务器，来不及点确认时按它算。没送到的，下一次更新会再送
+let drafted = '', drafting = false, draftFailed = 0;
+function draftNow() {
+  const a = data?.me?.act, ph = data?.phase, t = ui.pick ? at(ui.pick) : '';
+  if (!a || a.done || data.paused) return null;
+  if (ph === 'guard' || ph === 'seer') return { t:ui.opt === 1 ? '' : t };
+  if (ph === 'witch') return { t:ui.opt === 'poison' ? t : '', save:ui.save };
+  if (ph === 'skill') return a.shoot ? { t:ui.fire ? t : '' } : null;
+  return (VOTE.includes(ph) && a.can) || (ph === 'badge' && a.mine) ? { t } : null;
+}
+async function draft() {
+  const v = draftNow(), key = JSON.stringify([data?.step, v]);
+  if (!v || drafting || key === drafted || Date.now() - draftFailed < 1000) return;
+  if (!v.t && !v.save && JSON.parse(drafted || '[]')[0] !== data.step) return;   // 什么都没选过
+  drafting = true; const out = await api('draft', v); drafting = false;
+  if (out.ok) drafted = key; else draftFailed = Date.now();
+  if (screen === 'room') accept(out);
+}
+// 刷新页面后，把没确认的选择放回来
+function undraft() {
+  const v = data.me?.draft; if (!v || data.me.act?.done) return;
+  if (v.t) ui.pick = num(v.t);
+  if (data.phase === 'witch') { ui.save = v.save; if (v.t) ui.opt = 'poison'; }
+  if (data.phase === 'skill' && v.t) ui.fire = true;
+  drafted = JSON.stringify([data.step, draftNow()]);
 }
 // 上一下还没回应就点了下一下：排队依次发，不吞点击；同一个按钮连点只算一次
 const sending = new Set(); let queue = Promise.resolve();
@@ -205,6 +231,10 @@ const at = k => data.seats[k - 1]?.id;
 
 // 月亮就是夜里的倒计时：从满月慢慢变缺；白天换成太阳，光芒一根根收
 const sky = (kind, size, still) => `<svg class="sky" data-sky="${kind}" ${still ? 'data-still' : ''} width="${size}" height="${size}" viewBox="-50 -50 100 100" aria-hidden="true"></svg>`;
+// 身份插画：六张拼在一张图里，进页面就先载好，翻牌时不会慢一拍
+const ART = ['wolf', 'villager', 'seer', 'witch', 'hunter', 'guard'];
+const art = role => { const k = ART.indexOf(role); return `<i class="art" aria-hidden="true" style="background-position:${k % 3 * 50}% ${k > 2 ? 100 : 0}%"></i>`; };
+for (const f of ['roles', 'back', 'results']) new Image().src = `icons/wolf-${f}.webp?v=1`;
 function drawSky(el, left) {
   if (el.dataset.sky === 'moon') {
     const r = 42, k = 2 * left - 1, rx = Math.abs(k) * r;
@@ -261,7 +291,7 @@ function lobbyHTML() {
 function revealHTML() {
   const m = data.me;
   return `<div class="hd"><h2 class="disp">你的身份</h2><span class="chip">${m.seat} 号</span></div>
-    <button class="wcard${ui.shown ? ' open' : ''}" data-w="flip">${ui.shown ? `<span class="nm">${ROLE[m.role]}</span><p>${TIP[m.role]}</p>${m.team?.length ? `<p class="mates">${icon('wolf')}队友 ${nums(m.team.map(num).sort((a, b) => a - b))}</p>` : ''}${howto(m.role)}<span class="note">点一下藏起来</span>` : `${sky('moon', 120, 1)}<span class="note">点一下翻开</span>`}</button>
+    <button class="wcard${ui.shown ? ' open' : ' shut'}" data-w="flip">${ui.shown ? `${art(m.role)}<span class="nm">${ROLE[m.role]}</span><p>${TIP[m.role]}</p>${m.team?.length ? `<p class="mates">${icon('wolf')}队友 ${nums(m.team.map(num).sort((a, b) => a - b))}</p>` : ''}${howto(m.role)}<span class="note">点一下藏起来</span>` : '<span class="note">点一下翻开</span>'}</button>
     ${m.seen ? btn('x', `等大家看完，${data.seen} / ${data.seats.length}`, 'b3', true) : btn('seen', '我看好了', 'b1', !ui.known)}`;
 }
 // 自己知道的事，每晚一行
@@ -279,14 +309,15 @@ function cardRow(c) {
 function cardHTML() {
   const m = data.me, row = (a, b, c) => `<li><span>${a}</span><em>${b}</em><b>${c}</b></li>`;
   const now = m.role === 'wolf' && m.team.length ? row('队友', '', nums(m.team.map(num).sort((a, b) => a - b))) : m.role === 'witch' ? row('解药', '', m.antidote ? '还在' : '用掉了') + row('毒药', '', m.poison ? '还在' : '用掉了') : '';
-  const face = ui.shown ? `<h2 class="disp">${ROLE[m.role]}</h2><p>${TIP[m.role]}</p><ul>${now}${[...m.card].reverse().map(c => row(`第 ${c.n} 夜`, ...cardRow(c))).join('')}</ul>
-    ${m.boom ? `<button class="link" data-w="boom">${ui.boom ? '再点一次，立刻出局进入黑夜' : '自爆'}</button>` : ''}` : `<button class="back" data-w="show">${sky('moon', 96, 1)}<span>点一下翻开</span></button>`;
+  const face = ui.shown ? `<div class="who1">${art(m.role)}<div><h2 class="disp">${ROLE[m.role]}</h2><p>${TIP[m.role]}</p></div></div><ul>${now}${[...m.card].reverse().map(c => row(`第 ${c.n} 夜`, ...cardRow(c))).join('')}</ul>
+    ${m.boom ? `<button class="link" data-w="boom">${ui.boom ? '再点一次，立刻出局进入黑夜' : '自爆'}</button>` : ''}` : `<button class="back" data-w="show"><span>点一下翻开</span></button>`;
   return `<div class="cover"><div class="sheet idc"><div class="idf">${face}</div>${btn('shut', '盖上', 'b3')}</div></div>`;
 }
 // 做记号和真正的行动用同一个版面，旁边的人看不出差别；行动时标题写角色名
 function noteAct() {
   const k = ui.pick, m = data.me;
-  return { act:m.alive ? 'pick' : '', off:[m.seat], picked:'ready', say:!m.alive ? '你已经出局，先别说话' : k ? `给 ${k} 号做记号` : '标记你的猜测',
+  const last = m.role === 'seer' && ['witch', 'hunter'].includes(data.phase) && m.card.find(c => c.n === data.night && c.t);   // 刚验的人，到点自动生效的也在这里看结果
+  return { act:m.alive ? 'pick' : '', off:[m.seat], picked:'ready', say:!m.alive ? '你已经出局，先别说话' : k ? `给 ${k} 号做记号` : last ? state(last.wolf ? 'wolf' : 'good', `${num(last.t)} 号是${last.wolf ? '狼人' : '好人'}`) : '标记你的猜测',
     opts:MARKS.map(([v, l], i) => chip('opt', (v ? icon(v) : '') + l, ui.opt === i, `data-i="${i}" ${m.alive ? '' : 'disabled'}`)), btns:btn('note', '记下', 'b1', !m.alive || !k || ui.opt === null) };
 }
 function playAct() {
@@ -354,7 +385,7 @@ function playHTML() {
   for (const id in d.me.notes) { const k = num(id), l = MARKS.find(v => v[0] === d.me.notes[id]); if (l && !mk[k]) mk[k] = mark(l[0], l[1], 'guess'); }
   if (ui.pick) cls[ui.pick] = x.picked || 'pick';
   const quiet = d.phase === 'notice';
-  return `<div class="hd"><h2 class="disp">${title()}</h2><button class="icon-btn" data-w="card">我的身份</button></div>
+  return `<div class="hd"><h2 class="disp">${title()}</h2><span class="hb">${histBtn()}<button class="icon-btn" data-w="card">我的身份</button></span></div>
     ${table({ ...box(), cls, mk, act:x.act || '', off:x.off || [], mid:sky(night ? 'moon' : 'sun', 104) + (quiet ? '' : clock() + `<span>${midText()}</span>`) })}
     <div class="act"><p class="say">${x.say || ''}</p>${x.opts ? `<div class="opts">${x.opts.join('')}</div>` : ''}${x.btns || ''}${quiet || VOTE.includes(d.phase) ? tallyHTML() : ''}</div>${ui.card ? cardHTML() : ''}`;
 }
@@ -366,11 +397,13 @@ function tallyHTML() {
 
 // ---------- 复盘 ----------
 const WIN = { good:'好人获胜', wolves:'狼人获胜', draw:'平局', stopped:'提前结束' };
-function reviewHTML(r) {
-  const no = id => r.seats.indexOf(id) + 1 + ' 号', li = (a, b) => `<li>${a}<span>${b}</span></li>`, groups = [];
+// 按夜、按天分组。对局中的公开记录没有 picks，夜里只写谁倒下
+function logGroups(log, seats) {
+  const no = id => seats.indexOf(id) + 1 + ' 号', li = (a, b) => `<li>${a}<span>${b}</span></li>`, groups = [];
   const WHY = { wolf:'被刀', poison:'被毒', double:'同守同救' };
-  for (const l of r.log) {
-    if (l.t === 'night') {
+  for (const l of log) {
+    if (l.t === 'night' && !l.picks) groups.push([`第 ${l.n} 夜`, [li('倒下', !l.dead ? '还没公布' : l.dead.length ? l.dead.map(no).join('、') : '没有人')]], [`第 ${l.n} 天`, []]);
+    else if (l.t === 'night') {
       const rows = [], picks = Object.entries(l.picks);
       if (l.guard) rows.push(li('守卫', l.guard.t ? `守 ${no(l.guard.t)}` : '空守'));
       rows.push(li('狼人', (picks.length ? picks.map(([id, p]) => `${no(id)}→${p.t ? no(p.t) : '空刀'}`).join('，') + '；' : '') + (l.kill ? `刀 ${no(l.kill)}${l.tie ? picks.length ? '（平票随机）' : '（没人投，随机）' : ''}` : '空刀')));
@@ -392,10 +425,37 @@ function reviewHTML(r) {
       if (l.t === 'boom') g.push(li('自爆', no(l.id)));
     }
   }
-  return `<div class="rv"><div class="who9">${r.seats.map((id, i) => `<div class="w9 ${r.roles[id] === 'wolf' ? 'wolf' : ''}"><b>${i + 1}</b><span data-i18n-skip>${esc(r.names[id])}</span><small>${ROLE[r.roles[id]]}</small></div>`).join('')}</div>
-    ${groups.filter(g => g[1].length).map(([t, rows], i) => `<details ${i ? '' : 'open'}><summary>${t}</summary><ul>${rows.join('')}</ul></details>`).join('')}</div>`;
+  return groups.filter(g => g[1].length);
 }
-const overHTML = () => `<div class="hd"><h2 class="disp">${WIN[data.winner]}</h2></div>${reviewHTML(data.review)}<div class="act">${btn('again', '再来一局')}</div>`;
+const groupHTML = ([t, rows], open) => `<details ${open ? 'open' : ''}><summary>${t}</summary><ul>${rows.join('')}</ul></details>`;
+// 历史记录：全场公开的事，最近的在最上面
+function historyHTML() {
+  const g = logGroups(data.history || [], data.seats.map(s => s?.id)).reverse();
+  return `<h2 class="disp">历史记录</h2><div class="rv" data-history>${g.map(x => groupHTML(x, true)).join('') || '<p class="note">还没有记录</p>'}</div>`;
+}
+const histBtn = () => data.history ? '<button class="icon-btn" data-w="history">历史记录</button>' : '';
+// 开着的时候有新的事就跟着变，展开的还展开
+function freshHistory() {
+  const box = modal.open && $('[data-history]', modal); if (!box) return;
+  if (!data?.history) return modal.close();
+  const html = historyHTML(); if (html === box.dataset.from) return;
+  const was = Object.fromEntries([...box.querySelectorAll('details')].map(x => [x.querySelector('summary').textContent, x.open])), top = modal.scrollTop;
+  dialog(html); const now = $('[data-history]', modal); now.dataset.from = html;
+  now.querySelectorAll('details').forEach(x => { const k = x.querySelector('summary').textContent; if (k in was) x.open = was[k]; }); modal.scrollTop = top;
+}
+// 结算大图：手机上写自己赢了还是输了，上帝设备写哪边赢
+function resultHTML() {
+  const d = data, r = d.review, role = d.me && r.roles[d.me.id], side = x => x === 'wolf' ? 'wolves' : 'good', done = d.winner === 'good' || d.winner === 'wolves';
+  const won = done && role ? side(role) === d.winner : null;
+  // 四格：上排狼人赢、输，下排好人赢、输。上帝设备用获胜那边的图
+  const pic = done ? `<i class="pic" aria-hidden="true" style="background-position:${won === false ? 100 : 0}% ${(role ? side(role) : d.winner) === 'good' ? 100 : 0}%"></i>` : '';
+  return `<section class="fin ${won === false ? 'lose' : done ? 'win' : ''}">${pic}<div><h2 class="disp${won === null ? ' side' : ''}">${won === null ? WIN[d.winner] : won ? '你赢了' : '你输了'}</h2>${role ? `<p>${done ? `<span>${WIN[d.winner]}</span>` : ''}<span>你是${ROLE[role]}</span></p>` : ''}</div></section>`;
+}
+function reviewHTML(r) {
+  return `<div class="rv"><div class="who9">${r.seats.map((id, i) => `<div class="w9 ${r.roles[id] === 'wolf' ? 'wolf' : ''} ${id === data?.me?.id ? 'self' : ''}"><b>${i + 1}</b><span data-i18n-skip>${esc(r.names[id])}</span><small>${ROLE[r.roles[id]]}</small></div>`).join('')}</div>
+    ${logGroups(r.log, r.seats).map((g, i) => groupHTML(g, !i)).join('')}</div>`;
+}
+const overHTML = () => `${resultHTML()}${reviewHTML(data.review)}<div class="act">${btn('again', '再来一局')}</div>`;
 
 // ---------- 上帝设备 ----------
 function godBox() {
@@ -442,13 +502,13 @@ function godHTML() {
     return wrapGod(g.m, '', `${table({ ...g, cls, mid:`<time style="--t:${g.t * 1.2}px">${d.seats.filter(s => s?.ready).length} / ${d.seats.length}</time><span>准备好了</span>` })}
       <aside><h2 class="disp">${sat < d.seats.length ? `还差 ${d.seats.length - sat} 人` : '等大家准备'}</h2><p class="big">房间 ${code}</p><p class="big soft">所有人准备好就发身份</p>${voiceOn ? '' : btn('voice', '启用语音')}<div class="ctl duo">${btn('seats', '调整座位', 'b3')}${btn('close-ready', '改规则', 'b3')}</div></aside>`);
   }
-  if (d.phase === 'over') return wrapGod(g.m, 'set', `<div class="hd"><h2 class="disp">${WIN[d.winner]}</h2></div>${reviewHTML(d.review)}${btn('again', '再来一局', 'b1 go')}`);
+  if (d.phase === 'over') return wrapGod(g.m, 'set', `${resultHTML()}${reviewHTML(d.review)}${btn('again', '再来一局', 'b1 go')}`);
   const night = d.phase in NIGHT, sp = d.speaker && num(d.speaker), quiet = d.phase === 'notice';
   const h = night ? title() : sp ? (d.phase === 'words' ? `${sp} 号遗言` : `${sp} 号发言`) : quiet && d.tally ? '投票结果' : midText() || (d.phase === 'reveal' ? '看身份' : title());
   const line = night ? (d.phase === 'dusk' ? '' : { guard:'守卫请行动', wolves:'狼人请行动', seer:'预言家请行动', witch:'女巫请行动', hunter:'猎人请确认状态' }[d.phase]) : d.phase === 'reveal' ? `${d.seen} / ${d.seats.length} 人看好了` : d.phase === 'skill' ? `请 ${nums(d.news.n)}在手机上选择` : newsText(d.news);
   const cls = {}; if (d.phase === 'skill') d.news.n.forEach(n => { cls[n] = 'talk'; }); if (quiet && ['exile', 'boom', 'sheriff'].includes(d.news?.k)) cls[d.news.n[0]] = 'talk';
   return wrapGod(g.m, '', `${table({ ...g, cls, mid:sky(night || d.phase === 'reveal' ? 'moon' : 'sun', g.sky, quiet || d.phase === 'reveal') + (quiet || d.phase === 'reveal' ? '' : clock(g.t)) })}
-    <aside><h2 class="disp">${h}</h2><p class="big">${line}</p>${night ? '<p class="big soft">所有人低头看手机</p>' : ''}${d.speakers.length > 1 ? `<div class="order">${d.speakers.map((id, i) => `<i class="${i < d.spk ? 'done' : i === d.spk ? 'now' : ''}">${num(id)}</i>`).join('')}</div>` : ''}${tallyHTML()}${ctl()}</aside>`);
+    <aside><div class="hd"><h2 class="disp">${h}</h2>${d.phase === 'reveal' ? '' : histBtn()}</div><p class="big">${line}</p>${night ? '<p class="big soft">所有人低头看手机</p>' : ''}${d.speakers.length > 1 ? `<div class="order">${d.speakers.map((id, i) => `<i class="${i < d.spk ? 'done' : i === d.spk ? 'now' : ''}">${num(id)}</i>`).join('')}</div>` : ''}${tallyHTML()}${ctl()}</aside>`);
 }
 
 // ---------- 提示条 ----------
@@ -488,11 +548,12 @@ function render() {
   const full = html + '\u0000' + barHTML();
   if (full !== shownHTML) {
     shownHTML = full;
-    const g = $('.god'), top = g?.scrollTop || 0, open = [...document.querySelectorAll('.rv details')].map(x => x.open);
+    const g = $('.god'), top = g?.scrollTop || 0, open = [...page.querySelectorAll('.rv details')].map(x => x.open);
     page.innerHTML = html; over.innerHTML = barHTML();
     if ($('.god')) $('.god').scrollTop = top;
-    const now = document.querySelectorAll('.rv details'); if (now.length === open.length) now.forEach((x, i) => { x.open = open[i]; });
+    const now = page.querySelectorAll('.rv details'); if (now.length === open.length) now.forEach((x, i) => { x.open = open[i]; });
   }
+  freshHistory();
   tick();
 }
 function dialog(html) { modal.innerHTML = html + btn('close', '关闭', 'b3'); if (!modal.open) modal.showModal(); }
@@ -551,13 +612,14 @@ async function act(name, b) {
     case 'leave': modal.close(); { const out = await api('leave'); if (out.ok) location.href = $('#wolf-back').href; else notify(out.error); } return;
     case 'flip': ui.shown = !ui.shown; ui.known = true; return render();
     // 身份牌
+    case 'history': dialog(historyHTML()); $('[data-history]', modal).dataset.from = historyHTML(); return;
     case 'card': ui.card = true; ui.shown = false; ui.boom = false; return render();
     case 'show': ui.shown = true; return render();
     case 'shut': ui.card = ui.shown = ui.boom = false; return render();
     case 'boom': if (!ui.boom) { ui.boom = true; return render(); } return command('boom');
     // 选人
-    case 'pick': ui.pick = ui.pick === seat ? null : seat; if (ui.opt === 1 && ['guard', 'seer'].includes(d.phase) && d.me.act) ui.opt = 0; return render();
-    case 'opt': ui.opt = Number(D.i); if (d.me.act && ui.opt === 1 && ['guard', 'seer'].includes(d.phase)) ui.pick = null; return render();
+    case 'pick': ui.pick = ui.pick === seat ? null : seat; if (ui.opt === 1 && ['guard', 'seer'].includes(d.phase) && d.me.act) ui.opt = 0; render(); return draft();
+    case 'opt': ui.opt = Number(D.i); if (d.me.act && ui.opt === 1 && ['guard', 'seer'].includes(d.phase)) ui.pick = null; render(); return draft();
     case 'note-on': ui.note = true; return render();
     case 'note': { const out = await command('note', { t:at(ui.pick), mark:MARKS[ui.opt][0] }); if (out?.ok) { ui.pick = ui.opt = null; ui.note = false; render(); } return; }
     case 'guard': case 'seer': return command('act', { t:ui.opt === 1 ? '' : at(ui.pick) });
@@ -565,13 +627,13 @@ async function act(name, b) {
     case 'wolf-none': return command('act', { t:'' });
     case 'wolf-sure': return command('act', { t:d.me.act.picks[d.me.id].t, sure:true });
     case 'talk': return command('act', { m:Number(D.i) });
-    case 'witch-save': ui.save = !ui.save; if (ui.opt === 'none' || (ui.save && !d.rules.two_potions)) { ui.opt = null; ui.pick = null; } return render();
-    case 'witch-poison': ui.opt = ui.opt === 'poison' ? null : 'poison'; ui.pick = null; if (ui.opt && !d.rules.two_potions) ui.save = false; return render();
-    case 'witch-none': ui.opt = 'none'; ui.save = false; ui.pick = null; return render();
+    case 'witch-save': ui.save = !ui.save; if (ui.opt === 'none' || (ui.save && !d.rules.two_potions)) { ui.opt = null; ui.pick = null; } render(); return draft();
+    case 'witch-poison': ui.opt = ui.opt === 'poison' ? null : 'poison'; ui.pick = null; if (ui.opt && !d.rules.two_potions) ui.save = false; render(); return draft();
+    case 'witch-none': ui.opt = 'none'; ui.save = false; ui.pick = null; render(); return draft();
     case 'witch': return command('act', { save:ui.save, t:ui.opt === 'poison' ? at(ui.pick) : null });
     case 'shoot': case 'badge': return command(name, { t:at(ui.pick) });
     case 'fire': ui.fire = true; ui.pick = null; return render();
-    case 'fire-back': ui.fire = false; ui.pick = null; return render();
+    case 'fire-back': ui.fire = false; ui.pick = null; render(); return draft();
     case 'shoot-no': return command('shoot', { t:null });
     case 'badge-no': return command('badge', { t:null });
     case 'vote': return command('vote', { t:at(ui.pick) });

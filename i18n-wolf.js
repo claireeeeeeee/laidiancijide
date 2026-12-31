@@ -1,5 +1,6 @@
 // 狼人杀页的英文词典（只有 werewolf.html 用）
 window.LdcI18n && LdcI18n.add({
+  '你赢了':'You won', '你输了':'You lost', '历史记录':'History', '还没有记录':'Nothing yet', '还没公布':'Not announced yet',
   '等倒下的玩家选择':'Waiting for the fallen players', '你选了不发动':'You chose not to use a skill', '你没有可以发动的技能':'You have no skill to use', '发动技能':'Use skill', '不发动':"Don't use", '开枪带走谁？':'Shoot whom?', '返回':'Back', '发动技能吗？':'Use a skill?', '出局后，手机会问要不要发动技能，点「不发动」就行':"When you're out, your phone asks about using a skill. Just tap Don't use",
   "好人阵营。投票放逐所有狼人就获胜":"You're on the good side. Find all the werewolves and vote them out to win",
   "狼人阵营。平民全部出局，或者有技能的好人全部出局，就获胜":"You're with the werewolves. You win when all civilians are out, or all good players with a skill are out",
@@ -13,7 +14,10 @@ window.LdcI18n && LdcI18n.add({
   "夜里没有行动。请一直看着手机，别让人看出你是平民":"You have no night action. Keep looking at your phone so nobody can tell",
   "可以点座位给人做记号，只有你看得到":"You can tap a seat to mark a player. Only you see it",
   "听到「预言家请行动」后，点一个座位再点「确认」，立刻看到对方是好人还是狼人":"When the seer is called, tap a seat, then Confirm. You'll see at once if that player is good or a werewolf",
-  "确认后不能改，同一个人不能查两次。没选就是不查":"You can't change it after confirming, or check anyone twice. No choice means no check",
+  "确认后不能改，同一个人不能查两次":"You can't change it after confirming, or check anyone twice",
+  "时间到了还没点「确认」，就按选中的人算。没选就是不查":"If time runs out before you confirm, your current pick counts. No pick means no check",
+  "时间到了还没点「确认」，就按选中的算。没选就是不用药":"If time runs out before you confirm, your current choice counts. No choice means no potion",
+  "时间到了还没点「确认投票」，就按选中的人算":"If time runs out before you confirm, your current pick counts",
   "之前的查验结果都记在「我的身份」里":"Past checks are kept in My role",
   "听到「女巫请行动」后，手机会显示今晚谁倒下":"When the witch is called, your phone shows who fell tonight",
   "用「解药」救下这个人，或者用「毒药」选一个人毒掉，再点「确认」。确认后不能改":"Use Antidote to save them, or Poison and pick someone, then Confirm. You can't change it after that",
@@ -29,7 +33,7 @@ window.LdcI18n && LdcI18n.add({
   "可以守自己":"You can protect yourself",
   "不能守自己":"You can't protect yourself",
   "不能连续两晚守同一个人":"You can't protect the same player two nights in a row",
-  "没选就是空守":"No choice means nobody is protected",
+  "时间到了还没点「确认」，就按选中的人算。没选就是空守":"If time runs out before you confirm, your current pick counts. No pick means nobody is protected",
   "自由讨论，一起找出狼人":"Talk freely and find the werewolves together",
   "轮到你时发言，说完点「我说完了」":"Speak on your turn, then tap I'm done",
   "投票时点一个座位，再点「确认投票」。不想投就点「弃票」":"To vote, tap a seat, then Confirm vote. Tap Abstain to skip",
@@ -64,7 +68,7 @@ window.LdcI18n && LdcI18n.add({
   '你不在这一局里。':"You're not in this game.", '这一局已经开始了，等下一局再来。':'This game has started. Join the next one.', '16 个座位都坐满了。':'All 16 seats are taken.', '连接断了，正在重试。':'Connection lost. Retrying.', '服务器暂时没反应。':"The server isn't responding.", '狼人杀还没有开放。':"Werewolf isn't open yet.", '这个座位在另一台设备打开了。':'This seat was opened on another device.', '上帝已经换到另一台设备。':'Another device is hosting now.', '对方没有同意。':'The request was declined.',
   '已经到下一步了。':'Already moved on.', '现在轮不到你。':"It's not your turn.", '你已经出局。':"You're out.", '不能选这个人。':"You can't pick this player.", '已经确认，不能改。':"Already confirmed. It can't be changed.", '这瓶药现在不能用。':"You can't use this potion now.", '不能连着两晚守同一个人。':"You can't protect the same player two nights in a row.", '这个人已经查过了。':'Already checked.', '这一轮你不能投票。':"You can't vote this round.", '现在不能自爆。':"You can't do that now.", '游戏暂停了。':'Game paused.', '先启用主持语音。':'Turn on the host voice first.', '等上帝设备开放准备。':'Waiting for the host to open the game.', '还有一个请求没处理完。':'Another request is still open.', '座位上有人，减不了。':'Someone is sitting there.', '人数要在 6 到 16 之间。':'6 to 16 players.', '角色数和座位数对不上。':"Roles and seats don't match.", '要有狼人，也要有好人。':'You need both werewolves and good players.', '屠边要有平民，也要有神职。':'This mode needs civilians and special roles.', '这一局还没结束。':"This game isn't over.", '找不到这个房间。':'Room not found.', '请把这台设备的自动锁屏关掉。':"Turn off this device's auto-lock."
 }, [
-  [/^(\d+) 号$/, '#$1'], [/^(\d+) 人$/, '$1 players'], [/^(\d+) 秒$/, '$1 s'], [/^(\d+(?:\.\d)?) 票$/, '$1 votes'], [/^第 (\d+) 夜$/, 'Night $1'], [/^第 (\d+) 天$/, 'Day $1'], [/^(\d+) 人局(规则)?$/, (n, r) => `${n} players${r ? ': rules' : ''}`],
+  [/^你是(狼人|平民|预言家|女巫|猎人|守卫)$/, x => 'You were the ' + LdcI18n.tr(x).toLowerCase()], [/^(\d+) 号$/, '#$1'], [/^(\d+) 人$/, '$1 players'], [/^(\d+) 秒$/, '$1 s'], [/^(\d+(?:\.\d)?) 票$/, '$1 votes'], [/^第 (\d+) 夜$/, 'Night $1'], [/^第 (\d+) 天$/, 'Day $1'], [/^(\d+) 人局(规则)?$/, (n, r) => `${n} players${r ? ': rules' : ''}`],
   [/^(\d+) 人准备好了$/, '$1 ready'], [/^还差 (\d+) 个?人$/, '$1 more needed'], [/^等大家看完，(\d+) \/ (\d+)$/, 'Waiting, $1 / $2'], [/^(\d+) \/ (\d+) 人看好了$/, '$1 / $2 ready'],
   [/^(\d+) 号想和你换座位$/, '#$1 wants to swap seats with you'], [/^等 (\d+) 号同意换座$/, 'Waiting for #$1 to agree'], [/^给 (\d+) 号做记号$/, 'Mark #$1'], [/^已选 (\d+) 号$/, 'Picked #$1'],
   [/^今晚守 (\d+) 号$/, 'Protecting #$1 tonight'], [/^今晚守谁？昨晚守的是 (\d+) 号$/, 'Who will you protect? Last night: #$1'], [/^(\d+) 号是(狼人|好人)$/, (n, x) => `#${n} is ${x === '狼人' ? 'a werewolf' : 'good'}`], [/^今晚倒下的是 (\d+) 号$/, '#$1 fell tonight'], [/^(\d+) 号倒下$/, '#$1 fell'],
