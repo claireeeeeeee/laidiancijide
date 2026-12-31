@@ -6,7 +6,7 @@ const back=document.querySelector('#account-back');
 const q=new URLSearchParams(location.search);
 const adminMode=q.has('admin');
 const candidate=q.get('return') || '';
-const safeReturn=/^(index|drawing)\.html(?:\?|$)/.test(candidate)?candidate:'index.html';
+const safeReturn=/^(index|drawing|werewolf)\.html(?:\?|$)/.test(candidate)?candidate:'index.html';
 const inRoom=new URL(safeReturn,location.href).searchParams.has('r');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const gameNames={bluff:'瞎掰王',drawing:'有内鬼，继续画！',werewolf:'狼人杀',undercover:'谁是卧底',dice:'摇骰子',truth:'真心话大冒险',king:'国王游戏',adjustment:'管理员调整'};

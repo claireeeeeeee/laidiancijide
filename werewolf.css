@@ -1,0 +1,109 @@
+/* 狼人杀：座位图是全场共用的一张图，夜里所有人同一套暗色，不跟皮肤走 */
+.dark{--bg:radial-gradient(80% 45% at 50% 38%,#2a2450 0%,transparent 70%),linear-gradient(#120d24,#0b0818);--bg-solid:#0f0a1e;
+  --ink:#d9d3ee;--muted:#8f88ad;--surface:#ffffff0a;--surface-solid:#1b1532;--line:#ffffff1c;--well:#17112b;
+  --a1:#8f86c9;--a2:#b9b1e6;--a3:#f0e2b6;--on-a1:#120d24;--on-a2:#120d24;--on-a3:#120d24;color:var(--ink)}
+.dark .b1{box-shadow:none!important}
+.wolf-app a{text-decoration:none;color:inherit}
+.wolf-app .screen{padding-top:6px}
+.table{position:relative;margin:0 auto;flex:none}
+.table::before{content:"";position:absolute;inset:var(--rim);border-radius:50%;border:1px solid var(--line);background:var(--surface)}
+.sh-long::before{inset:calc(var(--z)*.95) calc(var(--in) + var(--z)*.95);border-radius:26px}
+.sh-square::before{inset:calc(var(--z)*1.05);border-radius:22px}
+.sh-half::before{inset:calc(var(--z)*.5) calc(var(--z)*.5) calc(var(--z)*.3);border-radius:46px 46px 0 0;background:none;border:2px solid var(--line);border-bottom:0}
+.seat{position:absolute;width:var(--z);height:var(--z);margin:calc(var(--z)/-2) 0 0 calc(var(--z)/-2);border-radius:50%;padding:0;
+  background:var(--surface-solid);border:1.5px solid var(--line);display:grid;place-items:center;align-content:center;line-height:1.05;color:var(--ink);transition:background .2s,border-color .2s}
+.seat b{font:400 calc(var(--z)*.42)/1 var(--disp)}
+.seat small{font-size:max(10px,calc(var(--z)*.2));color:var(--muted);max-width:92%;overflow:hidden;white-space:nowrap}
+.seat.me{border-color:var(--a2);border-width:2.5px}
+.seat.free{border-style:dashed;background:transparent}
+.seat.off small{text-decoration:line-through}
+.seat.dead{opacity:.34}.seat.dead b{text-decoration:line-through;text-decoration-thickness:2px}
+.seat.ready{border-color:var(--a2)}
+.seat.pick{background:var(--a3);border-color:var(--a3)}.seat.pick,.seat.pick small{color:var(--on-a3)}
+.seat.talk{background:var(--a3);border-color:var(--a3);box-shadow:0 0 0 7px color-mix(in srgb,var(--a3) 28%,transparent)}.seat.talk,.seat.talk small{color:var(--on-a3)}
+.seat:disabled{cursor:default}
+.mk{position:absolute;right:-6px;top:-5px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;display:grid;place-items:center;font-size:12px;font-weight:700;font-style:normal;background:var(--well);border:1px dashed var(--muted);color:var(--ink);white-space:nowrap}
+.mk.fact{border:0;background:var(--a2);color:var(--on-a2)}
+.mk.star{right:-13px;top:-9px;background:var(--a3);color:var(--on-a3);border:0}
+.mk.left{right:auto;left:-6px}
+.mid{position:absolute;inset:0;margin:auto;width:max-content;height:max-content;max-width:56%;display:grid;justify-items:center;gap:6px;text-align:center;pointer-events:none}
+.sky{display:block}
+.mid time{font:400 var(--t,40px)/1 var(--disp);font-variant-numeric:tabular-nums}
+.mid span{font-size:14px;color:var(--muted)}
+.inner{position:absolute}.inner .step{gap:8px}.inner .step.v{flex-direction:column}.inner .step b{font-size:calc(var(--tz)*.5)}
+.act{margin-top:auto;padding-top:14px;display:grid;gap:12px}
+.say{min-height:46px;text-align:center;font-size:16px;line-height:1.45;display:grid;place-items:center}
+.opts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-height:84px;align-content:center}
+.opts .chip{color:var(--ink)}.opts .chip.on{color:var(--on-a2)}
+.wolf-app .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;margin-bottom:10px}
+.hd h2{font-size:28px}
+.mode{display:grid;gap:14px;margin:auto 0}
+.mode button{display:grid;gap:4px;justify-items:center;padding:30px 18px;border-radius:22px;border:1.5px solid var(--line);background:var(--surface-solid);color:var(--ink)}
+.mode button b{font:400 38px/1.1 var(--disp)}
+.mode button span{font-size:14px;color:var(--muted)}
+.wcard{margin:auto 0;border-radius:26px;border:1.5px solid var(--line);background:var(--surface-solid);padding:34px 24px;display:grid;gap:16px;justify-items:center;text-align:center;color:var(--ink);width:100%;min-height:420px;align-content:center}
+.wcard .nm{font:400 66px/1 var(--disp)}
+.wcard p{font-size:16px;line-height:1.7;max-width:17em}
+.ln{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line);font-size:17px}
+.ln>span{white-space:nowrap}
+.step{display:flex;align-items:center;gap:14px}.step button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:20px;padding:0}
+.step b{font:400 28px/1 var(--disp);min-width:1.4em;text-align:center}.step button:disabled{opacity:.3}
+.seg{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.seg .chip{color:var(--ink)}.seg .chip.on{background:var(--a2);color:var(--on-a2)}
+.boardroles{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0}
+.br{display:flex;align-items:center;gap:8px;border-radius:14px;border:1px solid var(--line);background:var(--surface-solid);color:var(--ink);padding:10px 15px;font-size:16px}.br b{font:400 26px/1 var(--disp)}
+.br.none{opacity:.45}.br .step{gap:6px}.br .step button{width:30px;height:30px;font-size:16px}
+/* 身份牌：六种身份一样高，远看分不出 */
+.cover{position:fixed;inset:0;z-index:25;background:#0008;display:flex;align-items:flex-end;justify-content:center}
+.idc{height:min(452px,92dvh);display:flex;flex-direction:column}.idf{flex:1;min-height:0;display:flex;flex-direction:column}
+.sheet.idc h2{font-size:44px;line-height:1.1}.idc p{margin-top:6px}
+.idc ul{margin-top:16px;overflow:auto}.idc li{list-style:none;display:grid;grid-template-columns:76px 1fr auto;align-items:center;gap:10px;min-height:46px;border-top:1px solid var(--line);font-size:16px}
+.idc li span{color:var(--muted);font-size:14px}.idc li em{font-style:normal}
+.idc .link{margin-top:auto;align-self:center}
+.idc .back{flex:1;display:grid;place-items:center;align-content:center;gap:14px;color:var(--muted);cursor:pointer;background:none;border:0;font:inherit}
+/* 复盘 */
+.who9{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.w9{border-radius:14px;border:1px solid var(--line);background:var(--surface-solid);padding:9px 6px;text-align:center;font-size:14px;overflow:hidden}.w9 b{font:400 23px/1.1 var(--disp);margin-right:5px}.w9.wolf{border-color:var(--a1);border-width:2px}.w9 small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.rv{display:grid;gap:10px;margin-bottom:14px}
+.rv details{border-radius:14px;border:1px solid var(--line);background:var(--surface);padding:11px 15px}
+.rv summary{font:400 20px/1.3 var(--disp);cursor:pointer}
+.rv ul{margin-top:6px;padding:0}.rv li{list-style:none;display:flex;justify-content:space-between;gap:12px;font-size:15px;padding:5px 0}.rv li span{color:var(--muted);text-align:right}
+/* 票型 */
+.ballot{display:grid;align-content:start;min-height:0;overflow:auto}
+.bl{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.bl>b{font:400 30px/1 var(--disp)}.bl em{font:400 24px/1 var(--disp)}
+.bl span{display:flex;flex-wrap:wrap;gap:5px}.bl span i{font-style:normal;font-size:15px;min-width:28px;height:28px;padding:0 6px;border-radius:14px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line)}
+.bl.out>b,.bl.out em{color:var(--a1)}.bl span i.x{border-color:var(--a3)}
+/* 全场都看得到的提示条 */
+.bar{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);z-index:28;width:min(430px,calc(100vw - 24px));padding:14px 16px;border-radius:18px;background:var(--surface-solid);color:var(--ink);border:1.5px solid var(--a2);box-shadow:0 12px 36px #0006;display:grid;gap:10px;text-align:center;font-size:16px}
+.bar .btn{padding:11px}
+/* 上帝设备：占满整屏，横竖都行 */
+.god{--h2:58px;--big:22px;position:fixed;inset:0;z-index:5;overflow:auto;background-color:var(--bg-solid);background-image:var(--bg);color:var(--ink);
+  padding:max(24px,env(safe-area-inset-top)) max(30px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(30px,env(safe-area-inset-left));display:flex;gap:34px}
+.god[data-m=hp],.god[data-m=hl]{--h2:32px;--big:16px;padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+.god[data-m=pp],.god[data-m=hp]{flex-direction:column;gap:18px}.god[data-m=hl]{gap:24px}
+.god .table,.god .tb{margin:0 auto;align-self:center}.god .tb{position:relative;flex:none}.god .tb .table{margin:0}
+.god aside{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:16px}
+.god[data-m=hp] aside,.god[data-m=hl] aside{gap:9px}
+.god h2{font-size:var(--h2);line-height:1.1}.god .big{font-size:var(--big);line-height:1.5}
+.god .soft{color:var(--muted)}
+.ctl{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ctl .btn{padding:14px 6px;font-size:16px}
+.god[data-m=pp] .ctl{grid-template-columns:repeat(4,1fr)}.god .ctl.duo{grid-template-columns:1fr 1fr}
+.god[data-m=hp] .ctl .btn,.god[data-m=hl] .ctl .btn{padding:11px 4px;font-size:15px}
+.order{display:flex;flex-wrap:wrap;gap:7px}
+.order i{font:400 22px/38px var(--disp);width:38px;height:38px;text-align:center;border-radius:50%;border:1px solid var(--line)}
+.order i.done{opacity:.35}.order i.now{background:var(--a3);color:var(--on-a3);border-color:var(--a3)}
+.god.set{display:block}.god.set .hd h2{font-size:calc(var(--h2)*.76)}
+.cfg{display:grid;grid-template-columns:1fr 1fr;gap:0 34px;align-items:start}
+.god[data-m=pp] .cfg,.god[data-m=hp] .cfg{grid-template-columns:1fr}
+.god.set .go{position:sticky;bottom:0;margin-top:18px;box-shadow:0 -10px 24px var(--bg-solid)!important}
+.god[data-m=hp] .ln,.god[data-m=hl] .ln{font-size:15px;padding:8px 0;gap:8px}
+.god[data-m=hp] .chip,.god[data-m=hl] .chip{padding:7px 10px;font-size:13px}
+.god .who9{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+#wolf-dialog{color:var(--ink);background:var(--surface-solid);width:min(92vw,440px);max-height:85vh;padding:22px;border:1px solid var(--line);border-radius:18px;margin:auto}
+#wolf-dialog::backdrop{background:#100a1cab}
+#wolf-dialog h2{margin-bottom:12px}#wolf-dialog p{line-height:1.65;margin:6px 0}#wolf-dialog .btn{margin-top:12px}
+#wolf-dialog input[type=range]{width:56%;accent-color:var(--a2)}
+#wolf-dialog .rv{margin-top:12px}
+@media (prefers-reduced-motion:reduce){.seat{transition:none}}
