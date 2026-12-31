@@ -13,7 +13,7 @@ const list = a => a.map(n => 'n' + n);
 const LINES = {
   start:() => ['start'], dusk:() => ['dusk'], guard:() => ['guard'], wolves:() => ['wolves'], seer:() => ['seer'], witch:() => ['witch'], hunter:() => ['hunter'],
   dawn:a => ['dawn', ...LINES.dead(a)], dead:a => a.length ? ['died', ...list(a)] : ['safe'],
-  skill:() => ['skill'], badge:a => [...num(a[0]), 'badge'], badge_to:a => [...num(a[0]), 'badge_to'], torn:() => ['torn'],
+  skill:a => [...list(a || []), 'skill'], badge:a => [...num(a[0]), 'badge'], badge_to:a => [...num(a[0]), 'badge_to'], torn:() => ['torn'],
   words:a => [...num(a[0]), 'words'], order:() => ['order'], free:() => ['free'],
   speak_speech:a => [...num(a[0]), 'speak'], speak_pk_speech:a => [...num(a[0]), 'speak'],
   speak_run_speech:a => [...num(a[0]), 'runspeak'], speak_run_pk_speech:a => [...num(a[0]), 'runspeak'],
@@ -40,8 +40,8 @@ async function enable() {
     for (const k of ['voice', 'music', 'fx']) { gain[k] = ctx.createGain(); gain[k].gain.value = vol[k]; gain[k].connect(ctx.destination); }
   }
   await ctx.resume();
-  if (!clips) clips = await (await fetch(new URL('werewolf-voice.json?v=1', base))).json();
-  if (!buffer) buffer = await load('werewolf-voice.m4a?v=1');
+  if (!clips) clips = await (await fetch(new URL('werewolf-voice.json?v=2', base))).json();
+  if (!buffer) buffer = await load('werewolf-voice.m4a?v=2');
   if (!night) load('night.m4a?v=1').then(b => { night = b; music(wantNight); }).catch(() => {});
   if (ctx.state !== 'running') throw Error('blocked');
 }

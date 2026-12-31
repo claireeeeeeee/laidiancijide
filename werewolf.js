@@ -19,8 +19,24 @@ const session = hex();
 const code = /^[0-9]{6}$/.test(url.searchParams.get('r') || '') ? url.searchParams.get('r') : '';
 const GOD = 'ldc_wolf_god_' + code + PS;
 const ROLE = { wolf:'狼人', villager:'平民', seer:'预言家', witch:'女巫', hunter:'猎人', guard:'守卫' };
-const TIP = { wolf:'每晚一起选一个人', villager:'白天说话和投票', seer:'每晚查一个人，看是好人还是狼人', witch:'解药和毒药各一瓶', hunter:'出局时可以开枪', guard:'每晚守一个人' };
-const MARKS = [['wolf', '像狼人', '狼'], ['good', '像好人', '好'], ['seer', '预言家', '预'], ['witch', '女巫', '巫'], ['guard', '守卫', '守'], ['hunter', '猎人', '猎'], ['unknown', '不确定', '？'], ['', '清除', '']];
+const TIP = { wolf:'每晚和队友一起刀一个人', villager:'白天说话和投票', seer:'每晚查一个人，看是好人还是狼人', witch:'解药和毒药各一瓶', hunter:'出局时可以开枪', guard:'每晚守一个人' };
+const MARKS = [['wolf', '像狼人'], ['good', '像好人'], ['seer', '预言家'], ['witch', '女巫'], ['guard', '守卫'], ['hunter', '猎人'], ['unknown', '不确定'], ['', '清除']];
+// 发身份时那张卡：先说这个身份，再说手机怎么点。跟着这一局的规则变
+function howto(role) {
+  const r = data.rules, side = r.win === 'side', good = '好人阵营。投票放逐所有狼人就获胜';
+  const night = {
+    wolf:['听到「狼人请行动」后行动。可以抬头，用手势和队友商量，不要出声', '点座位投票，选今晚要刀的人。意见不同可以各投各的，得票最多的人被刀', '平票时，从票数最高的人里随机刀一个', '没投算弃票。狼人全都没投，就随机刀一个好人', '点「空刀」表示今晚不刀人，同样算一票'],
+    villager:['夜里没有行动。请一直看着手机，别让人看出你是平民', '可以点座位给人做记号，只有你看得到'],
+    seer:['听到「预言家请行动」后，点一个座位再点「确认」，立刻看到对方是好人还是狼人', '确认后不能改，同一个人不能查两次。没选就是不查', '之前的查验结果都记在「我的身份」里'],
+    witch:['听到「女巫请行动」后，手机会显示今晚谁倒下', '用「解药」救下这个人，或者用「毒药」选一个人毒掉，再点「确认」。确认后不能改', r.two_potions ? '同一晚可以用两瓶药' : '一晚最多用一瓶药', { first:'只有第一夜能救自己', always:'每晚都能救自己', never:'不能救自己' }[r.self_save], ...(r.see_after ? [] : ['解药用掉后，不再显示谁倒下'])],
+    hunter:['听到「猎人请确认状态」后，看今晚能不能开枪。被毒死不能开枪', `出局后，手机会问要不要发动技能。点「发动技能」，选一个座位再点「开枪」，带走对方。${r.skill_secs} 秒内没选就是不发动`],
+    guard:['听到「守卫请行动」后，点一个座位再点「确认」。确认后不能改', '守护能挡住狼人的刀，挡不住女巫的毒药', r.guard_self ? '可以守自己' : '不能守自己', ...(r.guard_repeat ? [] : ['不能连续两晚守同一个人']), '没选就是空守']
+  }[role];
+  const who = { wolf:side ? '狼人阵营。平民全部出局，或者有技能的好人全部出局，就获胜' : '狼人阵营。好人全部出局就获胜', villager:good, seer:good, witch:good, hunter:good, guard:good }[role];
+  const day = [r.talk === 'free' ? '自由讨论，一起找出狼人' : '轮到你时发言，说完点「我说完了」', '投票时点一个座位，再点「确认投票」。不想投就点「弃票」', ...(r.roles.hunter > 0 && role !== 'hunter' ? ['出局后，手机会问要不要发动技能，点「不发动」就行'] : []), ...(role === 'wolf' ? ['发言阶段可以自爆：打开「我的身份」点「自爆」，你立刻出局，直接天黑'] : [])];
+  const list = (t, a) => `<b>${t}</b>${a.map(x => `<span class="li">${x}</span>`).join('')}`;
+  return `<span class="how"><span class="who">${who}</span>${list('夜里', night)}${list('白天', day)}</span>`;
+}
 const TALKS = ['同意', '不同意', '换一个', '再想想', '先刀神职'];
 const SHAPES = { ring:'圆桌', long:'长桌', square:'方桌', half:'半圈' };
 const NIGHT = { dusk:'天黑了', guard:'守卫行动', wolves:'狼人行动', seer:'预言家行动', witch:'女巫行动', hunter:'猎人确认' };
@@ -63,15 +79,21 @@ function accept(out) {
   if (isGod) host();
   render();
 }
-async function command(action, args) {
-  if (busy) return null;
-  busy = true;
-  try {
+// 上一下还没回应就点了下一下：排队依次发，不吞点击；同一个按钮连点只算一次
+const sending = new Set(); let queue = Promise.resolve();
+function command(action, args) {
+  const key = JSON.stringify([action, args]);
+  if (sending.has(key)) return Promise.resolve(null);
+  sending.add(key); busy = true;
+  const job = queue.then(async () => {
+    if (screen === 'stopped') return null;
     const out = await api(action, args);
     accept(out);
     if (!out.ok) { if (['session_changed', 'god_gone'].includes(out.error)) stop(out.error); else notify(out.error); }
     return out;
-  } finally { busy = false; }
+  }).finally(() => { sending.delete(key); busy = sending.size > 0; });
+  queue = job.catch(() => {});
+  return job;
 }
 function stop(error) { clearTimeout(timer); if (isGod && error === 'god_gone') { store.set(GOD, null); } screen = 'stopped'; stop.why = error; Voice.drop(); Voice.music(false); render(); }
 async function poll() {
@@ -156,11 +178,28 @@ function table({ w, h, z, cls = {}, mk = {}, mid = '', act = '', off = [] }) {
   const seats = at.map(([x, y], i) => {
     const k = i + 1, s = d.seats[i], c = [cls[k] || ''], dead = s && !s.alive;
     if (!s) c.push('free'); else { if (dead) c.push('dead'); if (!s.online) c.push('off'); if (d.me && s.id === d.me.id) c.push('me'); if (s.id === d.speaker) c.push('talk'); }
-    const star = s && s.id === d.sheriff && d.sheriff ? '<i class="mk star">警长</i>' : '';
+    const star = s && s.id === d.sheriff && d.sheriff ? mark('star', '警长', 'star') : '';
     return `<button class="seat ${c.join(' ')}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px" ${act ? `data-w="${act}" data-seat="${k}"` : ''} ${!act || off.includes(k) || (dead && act !== 'sit') ? 'disabled' : ''} aria-label="${k} 号 ${s ? esc(s.name) : '空'}"><b>${k}</b><small data-i18n-skip>${s ? esc(s.name) : '空'}</small>${star}${mk[k] || ''}</button>`;
   }).join('');
   return `<div class="table sh-${shape}" style="--in:${w * .09}px;width:${w}px;height:${h}px;--z:${z}px;--rim:${z * .55}px">${seats}<div class="mid">${mid}</div></div>`;
 }
+// 座位上和状态里的小图标，都是一笔画完的剪影，跟着文字颜色走
+const PATHS = {
+  wolf:'M3 1.5 8.6 6.6h6.8L21 1.5l.8 10.8-4.6 5L12 22.5l-5.200-5.200-4.600-5ZM6.900 11l1 2.600 3 .8Zm10.200 0-1 2.600-3 .8ZM10.400 18.200 12 19.900l1.600-1.700Z',
+  good:'M9.300 19.500 2.500 12.700l2.700-2.700 4.100 4.100L18.800 4.500l2.700 2.700Z',
+  seer:'M12 4.500C6.500 4.500 2.600 8.700 1 12c1.600 3.300 5.500 7.500 11 7.500S21.400 15.300 23 12c-1.600-3.300-5.500-7.500-11-7.500Zm0 3a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9Zm0 2.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
+  witch:'M8.500 1.500h7v2.800h-1.200v4.200l5.200 9.200c1.200 2.200-.2 4.800-2.700 4.800H7.200c-2.500 0-3.900-2.600-2.700-4.800l5.200-9.200V4.300H8.500ZM9.300 14h5.400l-2-3.700h-1.400Z',
+  guard:'M12 1.500 21 5v6.500c0 5.200-3.700 9-9 11-5.300-2-9-5.800-9-11V5Z',
+  hunter:'M10.700 1h2.600v3.200a8 8 0 0 1 6.500 6.500H23v2.600h-3.200a8 8 0 0 1-6.500 6.500V23h-2.600v-3.200a8 8 0 0 1-6.500-6.500H1v-2.600h3.200a8 8 0 0 1 6.500-6.500ZM12 6.700a5.300 5.300 0 1 0 0 10.600 5.300 5.300 0 0 0 0-10.600Zm0 3a2.300 2.300 0 1 1 0 4.600 2.300 2.300 0 0 1 0-4.600Z',
+  noshoot:'M12 1.500a10.500 10.500 0 1 1 0 21 10.500 10.500 0 0 1 0-21Zm-5.300 7.300a7.500 7.500 0 0 0 8.500 10.500Zm2.100-2.100 8.500 10.500A7.500 7.500 0 0 0 8.800 6.700Z',
+  star:'m12 1.500 3.200 6.700 7.300 1-5.300 5.100 1.300 7.300L12 18.100l-6.500 3.500 1.300-7.300L1.500 9.200l7.300-1Z',
+  down:'M4 2.500 6.800 2c.6 7-.4 13-3.300 19.500C2.800 15 2.900 8.500 4 2.500Zm7 0 2.800-.5c.6 7.500-.4 14-3.300 20.500-.7-6.500-.6-14 .5-20Zm7 0 2.800-.5c.6 7-.4 13-3.300 19.500-.7-6.500-.6-13 .5-19Z',
+  heal:'M9 2.500h6V9h6.500v6H15v6.500H9V15H2.500V9H9Z',
+  unknown:'M12 2C8.300 2 5.800 4.200 5.500 7.700h3.400c.2-1.700 1.300-2.700 3-2.700s2.900 1 2.900 2.500c0 1.300-.6 2-2 3-1.800 1.300-2.500 2.500-2.400 4.700v.6h3.300v-.5c0-1.400.5-2.100 2-3.200 1.700-1.200 2.700-2.700 2.700-4.700C18.400 4.200 15.800 2 12 2Zm0 16a2.100 2.100 0 1 0 0 4.200 2.100 2.100 0 0 0 0-4.200Z'
+};
+const icon = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${PATHS[k]}"/></svg>`;
+const mark = (k, label, cls = '') => `<i class="mk im ${cls}" role="img" aria-label="${label}">${icon(k)}</i>`;
+const state = (k, text) => `<span class="state">${icon(k)}<span>${text}</span></span>`;
 const num = id => data.seats.findIndex(s => s && s.id === id) + 1;
 const at = k => data.seats[k - 1]?.id;
 
@@ -222,7 +261,7 @@ function lobbyHTML() {
 function revealHTML() {
   const m = data.me;
   return `<div class="hd"><h2 class="disp">你的身份</h2><span class="chip">${m.seat} 号</span></div>
-    <button class="wcard" data-w="flip">${ui.shown ? `<span class="nm">${ROLE[m.role]}</span><p>${TIP[m.role]}</p>${m.team?.length ? `<p>队友 ${nums(m.team.map(num).sort((a, b) => a - b))}</p>` : ''}<span class="note">点一下藏起来</span>` : `${sky('moon', 120, 1)}<span class="note">点一下翻开</span>`}</button>
+    <button class="wcard${ui.shown ? ' open' : ''}" data-w="flip">${ui.shown ? `<span class="nm">${ROLE[m.role]}</span><p>${TIP[m.role]}</p>${m.team?.length ? `<p class="mates">${icon('wolf')}队友 ${nums(m.team.map(num).sort((a, b) => a - b))}</p>` : ''}${howto(m.role)}<span class="note">点一下藏起来</span>` : `${sky('moon', 120, 1)}<span class="note">点一下翻开</span>`}</button>
     ${m.seen ? btn('x', `等大家看完，${data.seen} / ${data.seats.length}`, 'b3', true) : btn('seen', '我看好了', 'b1', !ui.known)}`;
 }
 // 自己知道的事，每晚一行
@@ -233,7 +272,7 @@ function cardRow(c) {
     case 'guard': return t ? [t, '守了'] : ['空守', ''];
     case 'wolf': return t ? [t, '刀了'] : ['空刀', ''];
     case 'witch': return [c.saw ? num(c.saw) + ' 号倒下' : c.blind ? '看不到谁倒下' : c.save === null ? '' : '没有人倒下', [c.save && '用了解药', c.poison && `毒了 ${num(c.poison)} 号`].filter(Boolean).join('，') || '没用药'];
-    case 'hunter': return ['', c.can ? '可以开枪' : '不能开枪'];
+    case 'hunter': return ['', c.can ? '你可以开枪' : '你不能开枪'];
     default: return ['你没有夜里的行动', ''];
   }
 }
@@ -248,40 +287,46 @@ function cardHTML() {
 function noteAct() {
   const k = ui.pick, m = data.me;
   return { act:m.alive ? 'pick' : '', off:[m.seat], picked:'ready', say:!m.alive ? '你已经出局，先别说话' : k ? `给 ${k} 号做记号` : '标记你的猜测',
-    opts:MARKS.map(([v, l], i) => chip('opt', l, ui.opt === i, `data-i="${i}" ${m.alive ? '' : 'disabled'}`)), btns:btn('note', '记下', 'b1', !m.alive || !k || ui.opt === null) };
+    opts:MARKS.map(([v, l], i) => chip('opt', (v ? icon(v) : '') + l, ui.opt === i, `data-i="${i}" ${m.alive ? '' : 'disabled'}`)), btns:btn('note', '记下', 'b1', !m.alive || !k || ui.opt === null) };
 }
 function playAct() {
   const d = data, m = d.me, a = m.act, k = ui.pick, ph = d.phase, say = newsText(d.news), pickSay = t => k ? `已选 ${k} 号` : t;
   const wait = t => ({ say:t || say, btns:'' });
   if (ph in NIGHT) {
     if (!a) return noteAct();
-    if (ph === 'hunter') return { ...noteAct(), say:a.can ? '你现在可以开枪' : '你现在不能开枪' };
+    if (ph === 'hunter') return { ...noteAct(), say:a.can ? state('hunter', '你可以开枪') : state('noshoot', '你不能开枪') };
     if (ph === 'guard') {
       const last = a.last ? num(a.last) : 0, none = ui.opt === 1;
       if (a.done) return { say:a.t ? `今晚守 ${num(a.t)} 号` : '今晚空守', opts:[], btns:btn('x', '已确认', 'b1', true) };
       return { act:'pick', off:[...(last && !d.rules.guard_repeat ? [last] : []), ...(d.rules.guard_self ? [] : [m.seat])], say:none ? '今晚空守' : pickSay('今晚守谁？' + (last ? `昨晚守的是 ${last} 号` : '')), opts:[chip('opt', '守护', !none, 'data-i="0"'), chip('opt', '空守', none, 'data-i="1"')], btns:btn('guard', '确认', 'b1', !none && !k) };
     }
     if (ph === 'seer') {
-      const seen = m.card.filter(c => c.t).map(c => num(c.t)), none = ui.opt === 1, mk = Object.fromEntries(m.card.filter(c => c.t).map(c => [num(c.t), `<i class="mk fact">${c.wolf ? '狼人' : '好人'}</i>`]));
-      if (a.done) return { mk, say:a.t ? `${num(a.t)} 号是${a.wolf ? '狼人' : '好人'}` : '今晚没有查', opts:[], btns:btn('x', '已确认', 'b1', true) };
+      const seen = m.card.filter(c => c.t).map(c => num(c.t)), none = ui.opt === 1, mk = Object.fromEntries(m.card.filter(c => c.t).map(c => [num(c.t), c.wolf ? mark('wolf', '狼人', 'bad') : mark('good', '好人', 'ok')]));
+      if (a.done) return { mk, say:a.t ? state(a.wolf ? 'wolf' : 'good', `${num(a.t)} 号是${a.wolf ? '狼人' : '好人'}`) : '今晚没有查', opts:[], btns:btn('x', '已确认', 'b1', true) };
       return { act:'pick', mk, off:[m.seat, ...seen], say:none ? '今晚不查' : pickSay('今晚查谁？'), opts:[chip('opt', '查验', !none, 'data-i="0"'), chip('opt', '不查', none, 'data-i="1"')], btns:btn('seer', '确认', 'b1', !none && !k) };
     }
     if (ph === 'witch') {
       if (a.done) return { say:[a.save && '用了解药', a.poisoned && `毒了 ${num(a.poisoned)} 号`].filter(Boolean).join('，') || '今晚不用药', opts:[], btns:btn('x', '已确认', 'b1', true) };
-      const down = a.blind ? '解药用完了，看不到谁倒下' : a.saw ? `今晚倒下的是 ${num(a.saw)} 号` : '今晚没有人倒下', p = ui.opt === 'poison';
-      return { act:p ? 'pick' : '', off:[m.seat], say:p ? pickSay('毒谁？') : down, opts:[chip('witch-save', '解药', ui.save, a.can_save ? '' : 'disabled'), chip('witch-poison', '毒药', p, a.can_poison ? '' : 'disabled'), chip('witch-none', '不用药', ui.opt === 'none')],
+      const down = a.blind ? '解药用完了，看不到谁倒下' : a.saw ? state('down', `今晚倒下的是 ${num(a.saw)} 号`) : '今晚没有人倒下', p = ui.opt === 'poison', mk = !a.blind && a.saw ? { [num(a.saw)]:mark('down', '倒下', 'fell') } : {};
+      return { act:p ? 'pick' : '', mk, off:[m.seat], say:p ? pickSay('毒谁？') : down, opts:[chip('witch-save', icon('heal') + '解药', ui.save, a.can_save ? '' : 'disabled'), chip('witch-poison', icon('witch') + '毒药', p, a.can_poison ? '' : 'disabled'), chip('witch-none', '不用药', ui.opt === 'none')],
         btns:btn('witch', '确认', 'b1', !(ui.save || ui.opt === 'none' || (p && k)) || (p && !k)) };
     }
-    const mk = {}, votes = {}, my = a.picks[m.id];
-    m.team.forEach(id => { mk[num(id)] = '<i class="mk fact left">队友</i>'; });
+    const mk = {}, votes = {}, my = a.picks[m.id], cls = my?.t ? { [num(my.t)]:'pick' } : {};
+    m.team.forEach(id => { mk[num(id)] = mark('wolf', '队友', 'bad'); cls[num(id)] = 'mate'; });
     Object.entries(a.picks).forEach(([id, p]) => { if (p.t && id !== m.id) (votes[num(p.t)] ||= []).push(num(id)); });
     for (const t in votes) mk[t] = `<i class="mk fact">${votes[t].sort((x, y) => x - y).join(' ')}</i>`;
     const last = a.msgs.filter(x => x.by !== m.id).at(-1), other = Object.entries(a.picks).filter(([id]) => id !== m.id).at(-1);
     const heard = last ? `${num(last.by)} 号：${TALKS[last.m] || ''}` : other ? `${num(other[0])} 号选了${other[1].t ? ` ${num(other[1].t)} 号` : '空刀'}` : '今晚选谁？';
-    return { act:'wolf', cls:my?.t ? { [num(my.t)]:'pick' } : {}, mk, off:[m.seat, ...m.team.map(num)], say:heard, opts:[...TALKS.map((t, i) => chip('talk', t, false, `data-i="${i}"`)), chip('wolf-none', '空刀', my?.t === '')],
+    return { act:'wolf', cls, mk, off:[m.seat, ...m.team.map(num)], say:heard, opts:[...TALKS.map((t, i) => chip('talk', t, false, `data-i="${i}"`)), chip('wolf-none', '空刀', my?.t === '')],
       btns:btn('wolf-sure', my?.sure ? '已确认，点别人可以改' : '确认', 'b1', !my || my.sure) };
   }
-  if (ph === 'skill') return a?.shoot ? { act:'pick', say:k ? `带走 ${k} 号，开枪后不能改` : '你可以开枪带走一个人', btns:`<div class="two">${btn('shoot', '开枪', 'b1', !k)}${btn('shoot-no', '不开枪', 'b3')}</div>` } : wait('大家稍等一下');
+  if (ph === 'skill') {
+    // 倒下的人都看到同样两个按钮，旁边的人看不出谁有技能
+    if (!a?.ask) return wait('等倒下的玩家选择');
+    if (a.done) return wait('你选了不发动');
+    if (!ui.fire) return { say:a.shoot ? state('hunter', '你可以开枪') : '你没有可以发动的技能', btns:`<div class="two">${btn('fire', '发动技能', 'b1', !a.shoot)}${btn('shoot-no', '不发动', 'b3')}</div>` };
+    return { act:'pick', say:k ? `带走 ${k} 号，开枪后不能改` : '开枪带走谁？', btns:`<div class="two">${btn('shoot', '开枪', 'b1', !k)}${btn('fire-back', '返回', 'b3')}</div>` };
+  }
   if (ph === 'badge') return a?.mine ? { act:'pick', say:k ? `警徽交给 ${k} 号` : '把警徽交给谁？', btns:`<div class="two">${btn('badge', '移交', 'b1', !k)}${btn('badge-no', '撕掉', 'b3')}</div>` } : wait('等警长处理警徽');
   if (ph === 'sign') return !m.alive ? wait('警长竞选') : a.signed === undefined || a.signed === null ? { say:'要竞选警长吗？', btns:`<div class="two">${btn('sign', '上警', 'b1', false, 'data-yes="1"')}${btn('sign', '不上警', 'b3')}</div>` } : wait(a.signed ? '你上警了' : '你没有上警');
   if (ph === 'quit') return !a?.cand ? wait('等候选人决定退不退水') : a.quit || a.keep ? wait(a.quit ? '你退水了' : '你继续竞选') : { say:'要退水吗？退了不能再投票', btns:`<div class="two">${btn('quit', '继续竞选', 'b1')}${btn('quit', '退水', 'b3', false, 'data-yes="1"')}</div>` };
@@ -301,12 +346,12 @@ function midText() {
   const d = data, sp = d.speaker && num(d.speaker);
   if (d.phase in NIGHT) return NIGHT[d.phase];
   if (sp) return d.speaker === d.me?.id ? '轮到你了' : `${sp} 号发言中`;
-  return { free:'自由讨论', vote:'投谁出局', pk_vote:'平票再投', run_vote:'选警长', run_pk_vote:'平票再投', sign:'警长竞选', quit:'退水', order:'发言方向', badge:'警徽', skill:'请稍等' }[d.phase] || '';
+  return { free:'自由讨论', vote:'投谁出局', pk_vote:'平票再投', run_vote:'选警长', run_pk_vote:'平票再投', sign:'警长竞选', quit:'退水', order:'发言方向', badge:'警徽', skill:'发动技能吗？' }[d.phase] || '';
 }
 const clock = t => `<time data-clock ${t ? `style="--t:${t}px"` : ''}></time>`;
 function playHTML() {
   const d = data, x = playAct(), night = d.phase in NIGHT, mk = { ...(x.mk || {}) }, cls = { ...(x.cls || {}) };
-  for (const id in d.me.notes) { const k = num(id), l = MARKS.find(v => v[0] === d.me.notes[id]); if (l && !mk[k]) mk[k] = `<i class="mk">${l[2]}</i>`; }
+  for (const id in d.me.notes) { const k = num(id), l = MARKS.find(v => v[0] === d.me.notes[id]); if (l && !mk[k]) mk[k] = mark(l[0], l[1], 'guess'); }
   if (ui.pick) cls[ui.pick] = x.picked || 'pick';
   const quiet = d.phase === 'notice';
   return `<div class="hd"><h2 class="disp">${title()}</h2><button class="icon-btn" data-w="card">我的身份</button></div>
@@ -328,7 +373,7 @@ function reviewHTML(r) {
     if (l.t === 'night') {
       const rows = [], picks = Object.entries(l.picks);
       if (l.guard) rows.push(li('守卫', l.guard.t ? `守 ${no(l.guard.t)}` : '空守'));
-      rows.push(li('狼人', (picks.length ? picks.map(([id, p]) => `${no(id)}→${p.t ? no(p.t) : '空刀'}`).join('，') + '；' : '') + (l.kill ? `刀 ${no(l.kill)}${l.tie ? '（平票随机）' : ''}` : '空刀')));
+      rows.push(li('狼人', (picks.length ? picks.map(([id, p]) => `${no(id)}→${p.t ? no(p.t) : '空刀'}`).join('，') + '；' : '') + (l.kill ? `刀 ${no(l.kill)}${l.tie ? picks.length ? '（平票随机）' : '（没人投，随机）' : ''}` : '空刀')));
       if (l.seer?.t) rows.push(li('预言家', `查 ${no(l.seer.t)}，${l.seer.wolf ? '狼人' : '好人'}`));
       if (l.witch) rows.push(li('女巫', [l.witch.save && `救 ${no(l.kill)}`, l.witch.poison && `毒 ${no(l.witch.poison)}`].filter(Boolean).join('，') || '没用药'));
       rows.push(li('倒下', l.dead.length ? l.dead.map(x => `${no(x.id)}（${x.why.map(w => WHY[w]).join('、')}）`).join('，') : '没有人'));
@@ -400,8 +445,8 @@ function godHTML() {
   if (d.phase === 'over') return wrapGod(g.m, 'set', `<div class="hd"><h2 class="disp">${WIN[d.winner]}</h2></div>${reviewHTML(d.review)}${btn('again', '再来一局', 'b1 go')}`);
   const night = d.phase in NIGHT, sp = d.speaker && num(d.speaker), quiet = d.phase === 'notice';
   const h = night ? title() : sp ? (d.phase === 'words' ? `${sp} 号遗言` : `${sp} 号发言`) : quiet && d.tally ? '投票结果' : midText() || (d.phase === 'reveal' ? '看身份' : title());
-  const line = night ? (d.phase === 'dusk' ? '' : { guard:'守卫请行动', wolves:'狼人请行动', seer:'预言家请行动', witch:'女巫请行动', hunter:'猎人请确认状态' }[d.phase]) : d.phase === 'reveal' ? `${d.seen} / ${d.seats.length} 人看好了` : newsText(d.news);
-  const cls = {}; if (quiet && ['exile', 'boom', 'sheriff'].includes(d.news?.k)) cls[d.news.n[0]] = 'talk';
+  const line = night ? (d.phase === 'dusk' ? '' : { guard:'守卫请行动', wolves:'狼人请行动', seer:'预言家请行动', witch:'女巫请行动', hunter:'猎人请确认状态' }[d.phase]) : d.phase === 'reveal' ? `${d.seen} / ${d.seats.length} 人看好了` : d.phase === 'skill' ? `请 ${nums(d.news.n)}在手机上选择` : newsText(d.news);
+  const cls = {}; if (d.phase === 'skill') d.news.n.forEach(n => { cls[n] = 'talk'; }); if (quiet && ['exile', 'boom', 'sheriff'].includes(d.news?.k)) cls[d.news.n[0]] = 'talk';
   return wrapGod(g.m, '', `${table({ ...g, cls, mid:sky(night || d.phase === 'reveal' ? 'moon' : 'sun', g.sky, quiet || d.phase === 'reveal') + (quiet || d.phase === 'reveal' ? '' : clock(g.t)) })}
     <aside><h2 class="disp">${h}</h2><p class="big">${line}</p>${night ? '<p class="big soft">所有人低头看手机</p>' : ''}${d.speakers.length > 1 ? `<div class="order">${d.speakers.map((id, i) => `<i class="${i < d.spk ? 'done' : i === d.spk ? 'now' : ''}">${num(id)}</i>`).join('')}</div>` : ''}${tallyHTML()}${ctl()}</aside>`);
 }
@@ -525,6 +570,8 @@ async function act(name, b) {
     case 'witch-none': ui.opt = 'none'; ui.save = false; ui.pick = null; return render();
     case 'witch': return command('act', { save:ui.save, t:ui.opt === 'poison' ? at(ui.pick) : null });
     case 'shoot': case 'badge': return command(name, { t:at(ui.pick) });
+    case 'fire': ui.fire = true; ui.pick = null; return render();
+    case 'fire-back': ui.fire = false; ui.pick = null; return render();
     case 'shoot-no': return command('shoot', { t:null });
     case 'badge-no': return command('badge', { t:null });
     case 'vote': return command('vote', { t:at(ui.pick) });
