@@ -291,6 +291,7 @@ function lobbyHTML() {
     <div class="games">${GAMES.map(g => {
       // 狼人杀有自己的页面（人数和流程都不一样，还要一台上帝设备）
       if (g.id === 'werewolf') return `<a class="g draw-home" href="${drawingLink(S.code, 'werewolf.html')}"><span class="k ${g.hl}">${g.k}</span><h3>${g.name}</h3></a>`;
+      if (g.id === 'forest') return `<a class="g draw-home" href="${drawingLink(S.code, 'forest.html')}"><span class="k ${g.hl}">${g.k}</span><h3>${g.name}</h3></a>`;
       const ready = A.GAMES_READY.includes(g.id);
       const n = inGameIds(g.id).length;
       return `<button class="g ${ready ? '' : 'soon'}" data-act="goto" data-game="${g.id}"><span class="k ${g.hl}">${g.k}</span><h3>${g.name}${!ready ? '<small>下一版</small>' : n ? `<small>${n} 人在玩</small>` : ''}</h3></button>`;

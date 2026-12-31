@@ -6,10 +6,10 @@ const back=document.querySelector('#account-back');
 const q=new URLSearchParams(location.search);
 const adminMode=q.has('admin');
 const candidate=q.get('return') || '';
-const safeReturn=/^(index|drawing|werewolf)\.html(?:\?|$)/.test(candidate)?candidate:'index.html';
+const safeReturn=/^(index|drawing|werewolf|forest)\.html(?:\?|$)/.test(candidate)?candidate:'index.html';
 const inRoom=new URL(safeReturn,location.href).searchParams.has('r');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const gameNames={bluff:'瞎掰王',drawing:'有内鬼，继续画！',werewolf:'狼人杀',undercover:'谁是卧底',dice:'摇骰子',truth:'真心话大冒险',king:'国王游戏',adjustment:'管理员调整'};
+const gameNames={bluff:'瞎掰王',drawing:'有内鬼，继续画！',werewolf:'狼人杀',forest:'森林进化论',undercover:'谁是卧底',dice:'摇骰子',truth:'真心话大冒险',king:'国王游戏',adjustment:'管理员调整'};
 const errors={network:'网络暂时无法连接，请重试。',server:'服务器暂时无法处理请求。',not_installed:'用户系统尚未部署。',
   bad_name:'昵称需要 1 到 12 个字。',name_taken:'这个昵称已经有人使用。',
   name_conflict:'有相近的旧昵称，请输入原来的大小写，或请管理员帮你查找。',

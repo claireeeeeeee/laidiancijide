@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="oc">
+<head>
+<meta charset="utf-8">
+<script src="i18n.js?v=2"></script>
+<script src="i18n-en.js?v=5"></script>
+<script src="i18n-forest.js?v=1"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>森林进化论 · 来点刺激的</title>
+<link rel="icon" href="icons/icon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="fonts/xiaowei.css?v=1">
+<link rel="stylesheet" href="style.css?v=51">
+<link rel="stylesheet" href="forest.css?v=1">
+<script defer src="config.js?v=10"></script>
+<script defer src="account-core.js?v=4"></script>
+<script defer src="forest.js?v=1"></script>
+</head>
+<body>
+<div class="app fr">
+  <header class="topbar">
+    <a id="fr-back" class="icon-btn" href="index.html">‹ 大厅</a>
+    <div class="grow"></div>
+    <button class="icon-btn" data-f="all" id="fr-all" hidden>全场</button>
+    <button class="icon-btn" data-f="menu">菜单</button>
+  </header>
+  <main id="fr-page" class="screen" aria-label="森林进化论"></main>
+</div>
+<div id="fr-push" aria-live="polite"></div>
+<div id="fr-over"></div>
+<dialog id="fr-dialog"></dialog>
+<p id="fr-notice" class="toast hide" role="status"></p>
+</body>
+</html>

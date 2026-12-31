@@ -1,0 +1,82 @@
+/* 森林进化论。交易血量做成银行账户，身份是一张插在屏幕边上的牌 */
+:root{--blood:#d92b40;--trade:#d9952b;--red:#d92b40}
+[data-skin=night],[data-skin=ink]{--red:#ff5a6d}
+.fr{overflow-x:clip}
+.fr .screen{gap:16px;padding-top:10px}
+.fr .hd{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px}.fr .hd h2{font-size:28px;line-height:1.15}
+.fr time{font:400 30px/1 var(--disp);font-variant-numeric:tabular-nums}
+.fr .foot{margin-top:auto;padding:0;display:grid;gap:10px;justify-content:stretch}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.mut{color:var(--muted);font-size:14px}.ctr{text-align:center}.red{color:var(--red)}
+.mini{display:inline-flex;align-items:center;gap:5px;font:400 24px/1 var(--disp);white-space:nowrap}
+.sec{display:grid;gap:9px;position:relative}.sec>span{font-size:14px;color:var(--muted)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.big{font:400 44px/1.25 var(--disp);text-align:center}
+.hc{width:42px;height:54px;border-radius:9px;border:1.5px solid var(--line);background:var(--surface-solid);color:var(--ink);font:400 26px/1 var(--disp);display:grid;place-items:center;padding:0}
+.hc.on{background:var(--a3);border-color:var(--a3);color:var(--on-a3)}
+.hand{display:flex;flex-wrap:wrap;gap:7px}
+.evo{display:flex;flex-wrap:wrap;gap:8px}.evo button,.evo i{font:400 18px/1 var(--disp);padding:11px 14px;border:1.5px solid var(--trade);border-radius:10px;background:none;color:var(--ink)}
+.evo button.new{background:var(--trade);color:#2a1902}.evo .used{opacity:.5}
+/* 账户 */
+.acct{border-radius:20px;padding:18px 22px;min-height:178px;color:#2a1902;background:linear-gradient(125deg,#f0c069,#d9952b 58%,#b87414);display:grid;grid-template-rows:auto 1fr auto;position:relative;overflow:hidden;flex:none}
+.acct::after{content:"";position:absolute;right:-34px;top:-24px;width:190px;height:220px;opacity:.16;background:#fff;clip-path:path("M95 6C95 6 27 90 27 135a68 68 0 0 0 136 0C163 90 95 6 95 6Z")}
+.acct div{display:flex;justify-content:space-between;font-size:15px}.acct strong{font:400 80px/1 var(--disp);align-self:center}
+.life{display:flex;align-items:center;gap:12px;font-size:15px;color:var(--muted)}.life b{font:400 40px/1 var(--disp);color:var(--ink)}
+/* 身份牌：插在右边，点开盖住整个屏幕，血量一点都看不到 */
+.tabrow{display:grid;gap:14px;align-content:start;position:relative;min-height:118px}.tabrow>.sec{padding-right:78px}
+.tab{position:absolute;right:-46px;top:0;width:92px;height:116px;border-radius:12px;border:2px solid var(--a2);background:var(--surface-solid);color:var(--ink);transform:rotate(-7deg);display:grid;place-items:center;padding:0 26px 0 0;font:400 22px/1.25 var(--disp);box-shadow:0 6px 18px #0005;transition:transform .15s}
+.tab:active{transform:rotate(-4deg) translateX(-8px)}
+.pop,.ok-pop{position:fixed;inset:0;z-index:60;display:flex;justify-content:center;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+.pop{background:var(--bg-solid)}
+.idc{flex:1;border-radius:24px;border:1.5px solid var(--line);background:var(--surface-solid);color:var(--ink);display:grid;place-items:center;align-content:center;gap:4px;width:100%;max-width:560px;padding:0}
+.idc .r{font:400 150px/1 var(--disp)}.idc .r.jk{font-size:78px}.idc .s{font-size:88px;line-height:1}.idc .n{font:400 26px/1 var(--disp);margin-top:14px}.idc .bk{font:400 58px/1.2 var(--disp);color:var(--muted)}
+.pop .idc{border:2px solid var(--a2)}.pop .r{font-size:min(230px,34vh)}.pop .r.jk{font-size:110px}.pop .s{font-size:min(150px,22vh)}.pop .n{font-size:40px}
+.beat div{display:flex;justify-content:space-between;gap:14px;font-size:16px;padding:10px 0;border-bottom:1px solid var(--line)}.beat b{font:400 20px/1.3 var(--disp);text-align:right}
+/* 号码 */
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.pad.many{grid-template-columns:repeat(4,1fr);gap:8px}
+.pad button{height:clamp(84px,14vh,112px);border-radius:18px;border:1.5px solid var(--line);background:var(--surface-solid);color:var(--ink);display:grid;place-items:center;align-content:center;gap:3px;padding:0 4px;min-width:0}
+.pad.many button{height:clamp(66px,9.6vh,96px);border-radius:14px}
+.pad b{font:400 44px/1 var(--disp)}.pad.many b{font-size:34px}.pad small{font-size:13px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pad .on{background:var(--blood);border-color:var(--blood)}.pad .on,.pad .on small{color:#fff}.pad .me{border-color:var(--a2);border-width:2.5px}
+.pad button:disabled{border-style:dashed;background:none;cursor:default}.pad button:disabled b{opacity:.35}
+.whos{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.whos button{height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface-solid);color:var(--ink);padding:0 4px;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0}
+.whos b{font:400 23px/1 var(--disp)}.whos small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.whos .on{background:var(--a2);border-color:var(--a2)}.whos .on,.whos .on small{color:var(--on-a2,var(--bg-solid))}.whos button:disabled{opacity:.35}
+/* 转账 */
+.amt{display:grid;justify-items:center;gap:4px}.amt b{font:400 76px/1 var(--disp)}.amt.bad b{color:var(--red)}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.keys button{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface-solid);color:var(--ink);font:400 26px/1 var(--disp)}.keys .w{font-size:18px}
+.big4{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.big4 .hc{width:auto;height:84px;font-size:38px;border-radius:14px}
+.ok-pop{background:color-mix(in srgb,var(--bg-solid) 80%,#000);align-items:center;z-index:55}
+.rcpt{width:100%;max-width:430px;border-radius:26px;background:var(--surface-solid);color:var(--ink);padding:36px 24px 24px;display:grid;gap:20px;justify-items:center;box-shadow:0 24px 60px #0007}
+.rcpt h2{font-size:36px}.rcpt svg.ok{width:84px;height:84px}.what .mini{gap:12px}.what .mini svg{width:46px;height:58px}.what strong{font:400 118px/1 var(--disp)}.what .hc{width:104px;height:138px}.what .hc strong{font-size:76px}
+.fr-list{width:100%}.fr-list li{list-style:none;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;min-height:45px;border-bottom:1px solid var(--line);font-size:16px}.fr-list em{font:400 23px/1 var(--disp);font-style:normal}.fr-list li:last-child{border:0}
+.rcpt .fr-list li{min-height:52px}.fr-list .no{font:400 25px/1 var(--disp);min-width:26px}.fr-list small{color:var(--muted);font-size:13px;margin-left:8px}
+.box{border-radius:18px;background:var(--well);border:1px solid var(--line);padding:4px 16px}
+.stm li{grid-template-columns:auto 1fr auto 30px}.stm .bal{color:var(--muted);text-align:right;font-size:15px}
+#fr-push{position:fixed;left:50%;transform:translateX(-50%);width:min(436px,calc(100% - 24px));top:calc(env(safe-area-inset-top) + 10px);z-index:40;pointer-events:none}
+.pu{border-radius:18px;background:var(--surface-solid);color:var(--ink);border:1.5px solid var(--a2);padding:15px 18px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;box-shadow:0 14px 34px #0006;font-size:17px;line-height:1.4}.pu.cash{border-color:var(--trade)}.pu b{font:400 40px/1 var(--disp)}
+/* 捕食 */
+.duel{flex:1;min-height:180px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;justify-items:center}.duel b{font:400 112px/1 var(--disp)}.duel em{font:400 26px/1 var(--disp);font-style:normal;padding-bottom:40px}.duel>div{display:grid;justify-items:center;gap:8px}.duel .lose{opacity:.45}.duel small{font-size:15px;color:var(--muted)}
+.fxs{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;font-size:15px}
+.wait{flex:1;display:grid;place-items:center;align-content:center;gap:12px;text-align:center}.wait b{font:400 150px/1 var(--disp)}
+.lot{border:2px solid var(--trade);border-radius:22px;background:var(--surface-solid);padding:22px 18px;display:grid;gap:10px;justify-items:center;text-align:center}.lot h3{font-size:46px;line-height:1.1}.lot p{font-size:16px;line-height:1.6;text-wrap:balance}
+.price{display:grid;justify-items:center;gap:4px}.price b{font:400 84px/1 var(--disp)}
+.pbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.pbar i{display:block;height:100%;width:100%;background:var(--trade);transform-origin:0 0}
+.purses{display:flex;justify-content:center;gap:26px}
+#fr-dialog{margin:auto;width:min(430px,calc(100% - 28px));max-height:84vh;overflow:auto;border:0;border-radius:22px;background:var(--surface-solid);color:var(--ink);padding:22px 20px}#fr-dialog::backdrop{background:#0008}
+#fr-dialog .in{display:grid;gap:14px}#fr-dialog h2{font-size:26px}#fr-dialog h3{font-size:20px;margin-top:6px}#fr-dialog p,#fr-dialog .rl li{font-size:15px;line-height:1.65}#fr-dialog .rl{padding-left:1.2em;display:grid;gap:4px}
+#fr-dialog details{border-bottom:1px solid var(--line);padding:10px 0}#fr-dialog summary{cursor:pointer;font-size:16px}#fr-dialog dl{display:grid;grid-template-columns:auto 1fr;gap:9px 12px;font-size:15px;line-height:1.5}#fr-dialog dt{font:400 18px/1.3 var(--disp);white-space:nowrap}
+.off b{opacity:.5}.gone{opacity:.45}.gone .no{text-decoration:line-through}
+@media (prefers-reduced-motion:no-preference){
+ .pop .idc{animation:pull .32s cubic-bezier(.2,.9,.3,1)}@keyframes pull{from{transform:translate(42%,12%) rotate(-7deg) scale(.22)}}
+ .rcpt{animation:rise .3s cubic-bezier(.2,.9,.3,1)}@keyframes rise{from{transform:translateY(70px) scale(.94);opacity:0}}
+ .rcpt .ok path{stroke-dasharray:40;animation:draw .35s .2s both}@keyframes draw{from{stroke-dashoffset:40}to{stroke-dashoffset:0}}
+ .pu{animation:drop .28s cubic-bezier(.2,.9,.3,1)}@keyframes drop{from{transform:translateY(-120%)}}
+}
+.fr .topbar a{color:inherit;text-decoration:none}
+.fr .cnt{font:400 30px/1.1 var(--disp);white-space:nowrap}
+.pu{padding:8px 16px;font-size:16px;min-height:46px}.pu b{font-size:30px}
+#fr-push{top:calc(env(safe-area-inset-top) + 6px)}
+#fr-dialog details h3{margin:14px 0 8px}
+@media (max-height:720px){.fr .screen{gap:12px}.keys{gap:6px}.keys button{height:40px}.amt b{font-size:52px}.whos button{height:42px}.acct{min-height:148px;padding:14px 20px}.acct strong{font-size:64px}.fr .foot{gap:8px}.screen .idc .r{font-size:120px}.screen .idc .s{font-size:70px}}
+.big4:has(:nth-child(9)) .hc{height:66px;font-size:32px}
